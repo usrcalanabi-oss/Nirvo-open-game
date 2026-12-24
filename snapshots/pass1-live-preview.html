@@ -67,7 +67,7 @@ async function loadTerrainDEM(){
  for(let z=0;z<DEM_N;z++)for(let x=0;x<DEM_N;x++){let s=0,q=0;for(let j=-1;j<=1;j++){const zz=Math.max(0,Math.min(DEM_N-1,z+j)),v=tmp[zz*DEM_N+x];s+=v*w[j+1];q+=w[j+1]}sm[z*DEM_N+x]=s/q}
  // Carve a closed, irregular reservoir basin below its 778 m waterline.
  for(let iz=0;iz<DEM_N;iz++)for(let ix=0;ix<DEM_N;ix++){const wx=DEM_MIN_X+1320*ix/(DEM_N-1),wz=DEM_MIN_Z+1320*iz/(DEM_N-1),dx=(wx-LAKE_X)/LAKE_RX,dz=(wz-LAKE_Z)/LAKE_RZ,a=Math.atan2(dz,dx),r=Math.hypot(dx,dz)/lakeRadius(a);if(r<1.08){const t=smoothstep(.68,1.08,r),target=WATER_Y-48*(1-t);sm[iz*DEM_N+ix]=Math.min(sm[iz*DEM_N+ix],target)}}
- demGrid=sm;let lo=Infinity,hi=-Infinity;for(const v of demGrid){lo=Math.min(lo,v);hi=Math.max(hi,v)}console.info('[3:07 DEM] smoothed mesh metres min/max:',lo.toFixed(1),hi.toFixed(1),'grid:',DEM_N+'x'+DEM_N,'horizontal scale:',(1320/70000).toFixed(5),'units/m','vertical scale:',HEIGHT_SCALE,'units/m (1.5x max)');
+ demGrid=sm;let lo=Infinity,hi=-Infinity;for(const v of demGrid){lo=Math.min(lo,v);hi=Math.max(hi,v)}console.info('[3:07 DEM] smoothed mesh metres min/max:',lo.toFixed(1),hi.toFixed(1),'grid:',DEM_N+'x'+DEM_N,'horizontal scale:',(1320/70000).toFixed(5),'units/m','vertical scale:',HEIGHT_SCALE,'units/m (2.5x max above 1500m; plateau 1.0x)');
 }
 await loadTerrainDEM();
 function sampleDemMeters(x,z){const fx=Math.max(0,Math.min(DEM_N-1,(x-DEM_MIN_X)/1320*(DEM_N-1))),fz=Math.max(0,Math.min(DEM_N-1,(z-DEM_MIN_Z)/1320*(DEM_N-1))),x0=Math.floor(fx),z0=Math.floor(fz),x1=Math.min(DEM_N-1,x0+1),z1=Math.min(DEM_N-1,z0+1),tx=fx-x0,tz=fz-z0,a=demGrid[z0*DEM_N+x0],b=demGrid[z0*DEM_N+x1],c=demGrid[z1*DEM_N+x0],d=demGrid[z1*DEM_N+x1];return (a*(1-tx)+b*tx)*(1-tz)+(c*(1-tx)+d*tx)*tz}
@@ -93,7 +93,7 @@ function buildRiver(line,width=5.4){
 }
 riverLines.forEach(line=>buildRiver(line));
 
-const damCurve=new THREE.CatmullRomCurve3([[-620,-222],[-575,-211],[-520,-203],[-460,-199],[-400,-198],[-340,-201],[-280,-209],[-220,-222]].map(([x,z])=>new THREE.Vector3(x,0,z)),false,'catmullrom',.25);
+const damCurve=new THREE.CatmullRomCurve3([[-667,-183],[-620,-195],[-565,-204],[-510,-210],[-455,-214],[-405,-219],[-355,-210],[-300,-181],[-245,-145],[-172,-89]].map(([x,z])=>new THREE.Vector3(x,0,z)),false,'catmullrom',.25);
 const damSamples=damCurve.getPoints(72),damVerts=[],damIndices=[];
 for(let i=0;i<damSamples.length;i++){const p=damSamples[i],pr=damSamples[Math.max(0,i-1)],nx=-(damSamples[Math.min(damSamples.length-1,i+1)].z-pr.z),nz=damSamples[Math.min(damSamples.length-1,i+1)].x-pr.x,len=Math.hypot(nx,nz)||1,ox=nx/len*8,oz=nz/len*8;
  const lx=p.x+ox,lz=p.z+oz,rx=p.x-ox,rz=p.z-oz,bl=H(lx,lz)+.25,br=H(rx,rz)+.25,top=Math.max(WATER_Y*HEIGHT_SCALE+2,H(p.x,p.z)+2);
