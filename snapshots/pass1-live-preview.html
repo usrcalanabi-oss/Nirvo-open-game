@@ -8,7 +8,7 @@
 @media(max-width:520px){.tag{top:68px;right:13px}.hint{bottom:72px}.note{max-width:58%;font-size:10px}.credit{bottom:49px;max-width:70%;font-size:8px}#mapBtn{top:115px}#north{top:164px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script></head>
-<body><div class="hud"><div class="brand"><b>3:07</b><small>EXPLORE THE GREEN WORLD</small></div><div class="tag">WAYANAD TERRAIN STUDY · PASS 3 / STEP 1</div><div class="note">REAL WAYANAD ELEVATION · 1.5× VERTICAL RELIEF</div><div class="credit">Elevation: NASA / USGS SRTM · AWS Terrain Tiles (Terrarium)</div><div class="hint">DRAG TO ROTATE<br>PINCH / SCROLL TO ZOOM</div></div><button id="mapBtn">TOP-DOWN MAP</button><div id="north">N<i></i></div>
+<body><div class="hud"><div class="brand"><b>3:07</b><small>EXPLORE THE GREEN WORLD</small></div><div class="tag">WAYANAD TERRAIN STUDY · PASS 3 / STEP 1</div><div class="note">REAL WAYANAD ELEVATION · 1.5× VERTICAL RELIEF</div><div class="credit">Elevation: AWS Terrain Tiles (Terrarium) · SRTM / GMTED2010 (USGS) · ETOPO1 (NOAA)</div><div class="hint">DRAG TO ROTATE<br>PINCH / SCROLL TO ZOOM</div></div><button id="mapBtn">TOP-DOWN MAP</button><div id="north">N<i></i></div>
 <script type="module">
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -45,7 +45,7 @@ function lakeRadius(a){return 1+.045*Math.sin(a*5+.35)+.027*Math.sin(a*9+1.2)+.0
 function insideLake(x,z){const dx=(x-LAKE_X)/LAKE_RX,dz=(z-LAKE_Z)/LAKE_RZ,a=Math.atan2(dz,dx);return Math.hypot(dx,dz)<lakeRadius(a)*1.02}
 function median9(a){a.sort((x,y)=>x-y);return a[Math.floor(a.length/2)]}
 async function loadTerrainDEM(){
- // AWS Terrain Tiles / Terrarium at zoom 11: 25 adjacent SRTM tiles cover the full Wayanad study area.
+ // AWS Terrain Tiles / Terrarium at zoom 11: 25 adjacent tiles cover the full Wayanad study area; global land elevations are based on SRTM / GMTED2010.
  const Z=11,TILE_X=1454,TILE_Y=955,TILES=5,CANVAS_SIZE=TILES*256,N=2**Z;
  const tiles=await Promise.all(Array.from({length:TILES*TILES},(_,i)=>{const tx=TILE_X+i%TILES,ty=TILE_Y+Math.floor(i/TILES);return fetch('https://s3.amazonaws.com/elevation-tiles-prod/terrarium/'+Z+'/'+tx+'/'+ty+'.png').then(async r=>{if(!r.ok)throw Error('SRTM tile '+tx+'/'+ty+' HTTP '+r.status);return createImageBitmap(await r.blob())})}));
  const canvas=document.createElement('canvas');canvas.width=CANVAS_SIZE;canvas.height=CANVAS_SIZE;const cx=canvas.getContext('2d',{willReadFrequently:true});
@@ -60,7 +60,7 @@ async function loadTerrainDEM(){
   demRawStats.valid++;demRawStats.min=Math.min(demRawStats.min,h);demRawStats.max=Math.max(demRawStats.max,h);
  }
  if(demRawStats.valid<10000||!Number.isFinite(demRawStats.min)||demRawStats.max<demRawStats.min+100)throw Error('SRTM coverage check failed: '+JSON.stringify(demRawStats));
- console.info('[3:07 SRTM] Terrarium raw elevation metres:',demRawStats.min.toFixed(1),'to',demRawStats.max.toFixed(1),'valid pixels:',demRawStats.valid,'missing:',demRawStats.missing,'zoom:',Z);
+ console.info('[3:07 DEM] Terrarium raw elevation metres:',demRawStats.min.toFixed(1),'to',demRawStats.max.toFixed(1),'valid pixels:',demRawStats.valid,'missing:',demRawStats.missing,'zoom:',Z);
  const sample=(x,y)=>{x=Math.max(1,Math.min(CANVAS_SIZE-2,x));y=Math.max(1,Math.min(CANVAS_SIZE-2,y));const k=(Math.round(y)*CANVAS_SIZE+Math.round(x))*4,a=d[k+3];if(!a)return NaN;return d[k]*256+d[k+1]+d[k+2]/256-32768};
  // Resample the real SRTM surface to a 481 x 481 terrain grid; retain the existing local map alignment.
  const raw=new Float32Array(DEM_N*DEM_N);
