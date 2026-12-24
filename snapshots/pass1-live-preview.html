@@ -2,13 +2,13 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>3:07 — Wayanad Terrain Study</title>
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#91aaa0;font-family:system-ui;color:#f2f7ec}canvas{display:block;touch-action:none}
-.hud{position:fixed;inset:0;pointer-events:none}.brand,.tag,.note,.hint{position:absolute;background:#07191bdc;border:1px solid #c5e6d033;border-radius:13px;padding:10px 13px}.brand{top:13px;left:13px}.brand b{letter-spacing:3px}.brand small{display:block;color:#b4cbbd;font-size:10px;letter-spacing:1px}.tag{top:13px;right:13px;font-size:10px}.note{left:13px;bottom:13px;font-size:11px}.hint{right:13px;bottom:13px;font-size:10px;text-align:right}
+.hud{position:fixed;inset:0;pointer-events:none}.brand,.tag,.note,.hint{position:absolute;background:#07191bdc;border:1px solid #c5e6d033;border-radius:13px;padding:10px 13px}.brand{top:13px;left:13px}.brand b{letter-spacing:3px}.brand small{display:block;color:#b4cbbd;font-size:10px;letter-spacing:1px}.tag{top:13px;right:13px;font-size:10px}.note{left:13px;bottom:13px;font-size:11px}.credit{position:absolute;left:13px;bottom:52px;padding:5px 8px;border-radius:8px;background:#07191bb8;border:1px solid #c5e6d022;color:#d0e0d3;font-size:9px;letter-spacing:.02em}.hint{right:13px;bottom:13px;font-size:10px;text-align:right}
 #mapBtn{position:fixed;right:16px;top:62px;z-index:20;padding:11px 14px;border:1px solid #d4e2d5;border-radius:10px;background:#102b29;color:#f2f7ec;font:700 11px system-ui;letter-spacing:.06em}
 #north{position:fixed;right:26px;top:112px;z-index:20;text-align:center;color:#fff;font:800 12px system-ui;text-shadow:0 1px 4px #102b29;pointer-events:none}#north i{display:block;width:0;height:0;margin:2px auto;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:18px solid #fff}
-@media(max-width:520px){.tag{top:68px;right:13px}.hint{bottom:72px}.note{max-width:58%;font-size:10px}#mapBtn{top:115px}#north{top:164px}}
+@media(max-width:520px){.tag{top:68px;right:13px}.hint{bottom:72px}.note{max-width:58%;font-size:10px}.credit{bottom:49px;max-width:70%;font-size:8px}#mapBtn{top:115px}#north{top:164px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script></head>
-<body><div class="hud"><div class="brand"><b>3:07</b><small>EXPLORE THE GREEN WORLD</small></div><div class="tag">WAYANAD TERRAIN STUDY · PASS 2</div><div class="note">GREEN VALLEY · RIDGES · RESERVOIR · FOREST</div><div class="hint">DRAG TO ROTATE<br>PINCH / SCROLL TO ZOOM</div></div><button id="mapBtn">TOP-DOWN MAP</button><div id="north">N<i></i></div>
+<body><div class="hud"><div class="brand"><b>3:07</b><small>EXPLORE THE GREEN WORLD</small></div><div class="tag">WAYANAD TERRAIN STUDY · PASS 3 / STEP 1</div><div class="note">REAL WAYANAD ELEVATION · 1.5× VERTICAL RELIEF</div><div class="credit">Elevation: NASA / USGS SRTM · AWS Terrain Tiles (Terrarium)</div><div class="hint">DRAG TO ROTATE<br>PINCH / SCROLL TO ZOOM</div></div><button id="mapBtn">TOP-DOWN MAP</button><div id="north">N<i></i></div>
 <script type="module">
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -38,42 +38,53 @@ function riverChannelDepth(x,z){
  return depth;
 }
 
-const DEM_N=281,DEM_MIN_X=-660,DEM_MAX_X=660,DEM_MIN_Z=-660,DEM_MAX_Z=660;
+const DEM_N=481,DEM_MIN_X=-660,DEM_MAX_X=660,DEM_MIN_Z=-660,DEM_MAX_Z=660;
 let demGrid=new Float32Array(DEM_N*DEM_N),demRawStats={min:Infinity,max:-Infinity,valid:0,missing:0};
 const LAKE_X=OX-68*S,LAKE_Z=OZ-76*S,LAKE_RX=46*S,LAKE_RZ=28*S;
 function lakeRadius(a){return 1+.045*Math.sin(a*5+.35)+.027*Math.sin(a*9+1.2)+.018*Math.sin(a*3-.7)}
 function insideLake(x,z){const dx=(x-LAKE_X)/LAKE_RX,dz=(z-LAKE_Z)/LAKE_RZ,a=Math.atan2(dz,dx);return Math.hypot(dx,dz)<lakeRadius(a)*1.02}
 function median9(a){a.sort((x,y)=>x-y);return a[Math.floor(a.length/2)]}
 async function loadTerrainDEM(){
- const tiles=await Promise.all(Array.from({length:9},(_,i)=>{const tx=727+i%3,ty=477+Math.floor(i/3);return fetch('https://s3.amazonaws.com/elevation-tiles-prod/terrarium/10/'+tx+'/'+ty+'.png').then(async r=>{if(!r.ok)throw Error('DEM tile '+tx+'/'+ty+' HTTP '+r.status);return createImageBitmap(await r.blob())})}));
- const canvas=document.createElement('canvas');canvas.width=768;canvas.height=768;const cx=canvas.getContext('2d',{willReadFrequently:true});
- for(let i=0;i<9;i++)cx.drawImage(tiles[i],(i%3)*256,Math.floor(i/3)*256,256,256);
- const im=cx.getImageData(0,0,768,768),d=im.data;
- // Log the full raw sample range over the actual Wayanad map footprint.
- for(let py=0;py<768;py++)for(let px=0;px<768;px++){const gx=727+px/256,gy=477+py/256,lon=gx/1024*360-180,n=Math.PI-2*Math.PI*gy/1024,lat=180/Math.PI*Math.atan(Math.sinh(n));if(lon<75.75||lon>76.45||lat<11.25||lat>11.95)continue;const k=(py*768+px)*4,a=d[k+3],h=d[k]*256+d[k+1]+d[k+2]/256-32768;if(a===0||h< -500||h>9000){demRawStats.missing++;continue;}demRawStats.valid++;demRawStats.min=Math.min(demRawStats.min,h);demRawStats.max=Math.max(demRawStats.max,h);}
- console.info('[3:07 DEM] Terrarium raw metres min/max:',demRawStats.min,demRawStats.max,'valid:',demRawStats.valid,'missing/invalid:',demRawStats.missing,'decode: R*256+G+B/256-32768');
- const sample=(x,y)=>{x=Math.max(1,Math.min(766,x));y=Math.max(1,Math.min(766,y));const k=(Math.round(y)*768+Math.round(x))*4,a=d[k+3];if(!a)return NaN;return d[k]*256+d[k+1]+d[k+2]/256-32768};
- // Resample to the 281x281 mesh. A 3x3 median only replaces isolated outliers.
+ // AWS Terrain Tiles / Terrarium at zoom 11: 25 adjacent SRTM tiles cover the full Wayanad study area.
+ const Z=11,TILE_X=1454,TILE_Y=955,TILES=5,CANVAS_SIZE=TILES*256,N=2**Z;
+ const tiles=await Promise.all(Array.from({length:TILES*TILES},(_,i)=>{const tx=TILE_X+i%TILES,ty=TILE_Y+Math.floor(i/TILES);return fetch('https://s3.amazonaws.com/elevation-tiles-prod/terrarium/'+Z+'/'+tx+'/'+ty+'.png').then(async r=>{if(!r.ok)throw Error('SRTM tile '+tx+'/'+ty+' HTTP '+r.status);return createImageBitmap(await r.blob())})}));
+ const canvas=document.createElement('canvas');canvas.width=CANVAS_SIZE;canvas.height=CANVAS_SIZE;const cx=canvas.getContext('2d',{willReadFrequently:true});
+ for(let i=0;i<tiles.length;i++)cx.drawImage(tiles[i],(i%TILES)*256,Math.floor(i/TILES)*256,256,256);
+ const im=cx.getImageData(0,0,CANVAS_SIZE,CANVAS_SIZE),d=im.data;
+ // Decode and validate the actual Wayanad footprint before sampling the mesh.
+ for(let py=0;py<CANVAS_SIZE;py++)for(let px=0;px<CANVAS_SIZE;px++){
+  const gx=TILE_X+px/256,gy=TILE_Y+py/256,lon=gx/N*360-180,n=Math.PI-2*Math.PI*gy/N,lat=180/Math.PI*Math.atan(Math.sinh(n));
+  if(lon<75.75||lon>76.45||lat<11.25||lat>11.95)continue;
+  const k=(py*CANVAS_SIZE+px)*4,a=d[k+3],h=d[k]*256+d[k+1]+d[k+2]/256-32768;
+  if(a===0||h< -500||h>9000){demRawStats.missing++;continue;}
+  demRawStats.valid++;demRawStats.min=Math.min(demRawStats.min,h);demRawStats.max=Math.max(demRawStats.max,h);
+ }
+ if(demRawStats.valid<10000||!Number.isFinite(demRawStats.min)||demRawStats.max<demRawStats.min+100)throw Error('SRTM coverage check failed: '+JSON.stringify(demRawStats));
+ console.info('[3:07 SRTM] Terrarium raw elevation metres:',demRawStats.min.toFixed(1),'to',demRawStats.max.toFixed(1),'valid pixels:',demRawStats.valid,'missing:',demRawStats.missing,'zoom:',Z);
+ const sample=(x,y)=>{x=Math.max(1,Math.min(CANVAS_SIZE-2,x));y=Math.max(1,Math.min(CANVAS_SIZE-2,y));const k=(Math.round(y)*CANVAS_SIZE+Math.round(x))*4,a=d[k+3];if(!a)return NaN;return d[k]*256+d[k+1]+d[k+2]/256-32768};
+ // Resample the real SRTM surface to a 481 x 481 terrain grid; retain the existing local map alignment.
  const raw=new Float32Array(DEM_N*DEM_N);
  for(let iz=0;iz<DEM_N;iz++)for(let ix=0;ix<DEM_N;ix++){
   const wx=DEM_MIN_X+(DEM_MAX_X-DEM_MIN_X)*ix/(DEM_N-1),wz=DEM_MIN_Z+(DEM_MAX_Z-DEM_MIN_Z)*iz/(DEM_N-1);
-  const lon=76.08+(wx+74)/2000,lat=11.61-(wz-99)/2200,xf=(lon+180)/360*1024,yf=(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*1024;
-  const sx=(xf-727)*256,sy=(yf-477)*256,vals=[];for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++){const v=sample(sx+ox,sy+oy);if(Number.isFinite(v))vals.push(v)}
+  const lon=76.08+(wx+74)/2000,lat=11.61-(wz-99)/2200,xf=(lon+180)/360*N,yf=(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*N;
+  const sx=(xf-TILE_X)*256,sy=(yf-TILE_Y)*256,vals=[];
+  for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++){const v=sample(sx+ox,sy+oy);if(Number.isFinite(v))vals.push(v)}
   const center=sample(sx,sy),med=vals.length?median9(vals):0;raw[iz*DEM_N+ix]=Number.isFinite(center)&&Math.abs(center-med)<115?center:med;
  }
- // One gentle separable Gaussian pass removes pixel spikes without flattening ridges.
+ // A light separable Gaussian pass removes isolated pixel spikes while preserving ridgelines and valley shapes.
  const tmp=new Float32Array(raw.length),sm=new Float32Array(raw.length),w=[1,2,1];
- for(let z=0;z<DEM_N;z++)for(let x=0;x<DEM_N;x++){let s=0,q=0;for(let j=-1;j<=1;j++){const xx=Math.max(0,Math.min(DEM_N-1,x+j)),v=raw[z*DEM_N+xx];s+=v*w[j+1];q+=w[j+1]}tmp[z*DEM_N+x]=s/q}
- for(let z=0;z<DEM_N;z++)for(let x=0;x<DEM_N;x++){let s=0,q=0;for(let j=-1;j<=1;j++){const zz=Math.max(0,Math.min(DEM_N-1,z+j)),v=tmp[zz*DEM_N+x];s+=v*w[j+1];q+=w[j+1]}sm[z*DEM_N+x]=s/q}
- // Carve a closed, irregular reservoir basin below its 778 m waterline.
+ for(let z=0;z<DEM_N;z++)for(let x=0;x<DEM_N;x++){let v=0,q=0;for(let j=-1;j<=1;j++){const xx=Math.max(0,Math.min(DEM_N-1,x+j)),h=raw[z*DEM_N+xx];v+=h*w[j+1];q+=w[j+1]}tmp[z*DEM_N+x]=v/q}
+ for(let z=0;z<DEM_N;z++)for(let x=0;x<DEM_N;x++){let v=0,q=0;for(let j=-1;j<=1;j++){const zz=Math.max(0,Math.min(DEM_N-1,z+j)),h=tmp[zz*DEM_N+x];v+=h*w[j+1];q+=w[j+1]}sm[z*DEM_N+x]=v/q}
+ // Keep the current reservoir basin placeholder for this elevation-only stage; its shoreline is rebuilt in Stage 2.
  for(let iz=0;iz<DEM_N;iz++)for(let ix=0;ix<DEM_N;ix++){const wx=DEM_MIN_X+1320*ix/(DEM_N-1),wz=DEM_MIN_Z+1320*iz/(DEM_N-1),dx=(wx-LAKE_X)/LAKE_RX,dz=(wz-LAKE_Z)/LAKE_RZ,a=Math.atan2(dz,dx),r=Math.hypot(dx,dz)/lakeRadius(a);if(r<1.08){const t=smoothstep(.68,1.08,r),target=WATER_Y-48*(1-t);sm[iz*DEM_N+ix]=Math.min(sm[iz*DEM_N+ix],target)}}
- demGrid=sm;let lo=Infinity,hi=-Infinity;for(const v of demGrid){lo=Math.min(lo,v);hi=Math.max(hi,v)}console.info('[3:07 DEM] smoothed mesh metres min/max:',lo.toFixed(1),hi.toFixed(1),'grid:',DEM_N+'x'+DEM_N,'horizontal scale:',(1320/70000).toFixed(5),'units/m','vertical scale:',HEIGHT_SCALE,'units/m (2.5x max above 1500m; plateau 1.0x)');
+ demGrid=sm;let lo=Infinity,hi=-Infinity;for(const v of demGrid){lo=Math.min(lo,v);hi=Math.max(hi,v)}
+ console.info('[3:07 SRTM] mesh metres:',lo.toFixed(1),'to',hi.toFixed(1),'grid:',DEM_N+'x'+DEM_N,'horizontal span: 1320 game units / approx 70 km','vertical exaggeration: 1.5x above 1500 m; gentle below 900 m');
 }
 await loadTerrainDEM();
 function sampleDemMeters(x,z){const fx=Math.max(0,Math.min(DEM_N-1,(x-DEM_MIN_X)/1320*(DEM_N-1))),fz=Math.max(0,Math.min(DEM_N-1,(z-DEM_MIN_Z)/1320*(DEM_N-1))),x0=Math.floor(fx),z0=Math.floor(fz),x1=Math.min(DEM_N-1,x0+1),z1=Math.min(DEM_N-1,z0+1),tx=fx-x0,tz=fz-z0,a=demGrid[z0*DEM_N+x0],b=demGrid[z0*DEM_N+x1],c=demGrid[z1*DEM_N+x0],d=demGrid[z1*DEM_N+x1];return (a*(1-tx)+b*tx)*(1-tz)+(c*(1-tx)+d*tx)*tz}
-function H(x,z){const e=sampleDemMeters(x,z),g=1+1.5*smoothstep(900,1500,e);return (e-riverChannelDepth(x,z)*14)*HEIGHT_SCALE*g}
+function H(x,z){const e=sampleDemMeters(x,z),g=1+.5*smoothstep(900,1500,e);return e*HEIGHT_SCALE*g}
 
-const geo=new THREE.PlaneGeometry(1320,1320,280,280);geo.rotateX(-Math.PI/2);const pos=geo.attributes.position,colors=[],c=new THREE.Color();
+const geo=new THREE.PlaneGeometry(1320,1320,480,480);geo.rotateX(-Math.PI/2);const pos=geo.attributes.position,colors=[],c=new THREE.Color();
 const fogTint=new THREE.Color(0x9ab8b2),soil=new THREE.Color(),grass=new THREE.Color(),rock=new THREE.Color(0x77796e),moss=new THREE.Color(0x496b43),laterite=new THREE.Color(0x936b4b);for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i),y=H(x,z),e=sampleDemMeters(x,z);pos.setY(i,y);const sx=(H(x+5,z)-H(x-5,z))/10,sz=(H(x,z+5)-H(x,z-5))/10,slope=Math.hypot(sx,sz),n=fbm(x*.075,z*.075),grain=fbm(x*.31+19,z*.31-7);if(e>1650)grass.setHex(0x65775a);else if(e>1250)grass.setHex(0x52734a);else if(e>850)grass.setHex(0x477347);else if(e>500)grass.setHex(0x3e7047);else grass.setHex(0x496c48);soil.copy(grass);soil.lerp(moss,smoothstep(850,1450,e)*.32);soil.lerp(laterite,(1-smoothstep(820,1320,e))*smoothstep(.05,.72,n)*.42);soil.lerp(rock,smoothstep(.68,1.48,slope)*.86);soil.multiplyScalar(.965+grain*.045);c.copy(soil);const edge=smoothstep(548,660,Math.max(Math.abs(x),Math.abs(z)));c.lerp(fogTint,edge*.9);colors.push(c.r,c.g,c.b)}
 geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();const grainData=new Uint8Array(128*128*4);for(let i=0;i<128*128;i++){const v=232+Math.floor(hash2(i%128,Math.floor(i/128))*24);grainData[i*4]=v;grainData[i*4+1]=v;grainData[i*4+2]=v;grainData[i*4+3]=255;}const grainTex=new THREE.DataTexture(grainData,128,128,THREE.RGBAFormat);grainTex.wrapS=grainTex.wrapT=THREE.RepeatWrapping;grainTex.repeat.set(34,34);grainTex.colorSpace=THREE.SRGBColorSpace;grainTex.needsUpdate=true;const base=new THREE.Mesh(new THREE.BoxGeometry(1320,30,1320),new THREE.MeshStandardMaterial({color:0x344c3b,roughness:1}));base.position.set(0,-16,0);base.receiveShadow=true;scene.add(base);const land=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:grainTex,vertexColors:true,roughness:1,metalness:0,side:THREE.DoubleSide}));land.receiveShadow=true;scene.add(land);
 const mat=(color,roughness=1)=>new THREE.MeshStandardMaterial({color,roughness});
