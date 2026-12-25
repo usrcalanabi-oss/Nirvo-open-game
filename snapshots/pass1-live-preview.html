@@ -40,13 +40,13 @@ const riverPts=river.getPoints(500);
 const reservoirCenter={x:53,z:-27};
 function distTo(x,z,pts){let best=1e9;for(const p of pts){const dx=x-p.x,dz=z-p.z,d=dx*dx+dz*dz;if(d<best)best=d}return Math.sqrt(best)}
 function coastZ(x){return 68+5.5*Math.sin(x*.035)+2.2*Math.sin(x*.081+1.1)}
-function baseHeight(x,z){
+function landHeight(x,z){
  let h=2+noise(x*.09,z*.09)*.48;
  // Northeast mountain massif, with ridged rather than striped rock relief.
  const mask=smooth(10,34,x)*smooth(-10,-34,z);
  const massif=gauss(x,z,62,-66,48,48);
  const ridgeNoise=Math.abs(noise(x*.16,z*.16));
- const ridge= Math.pow(ridgeNoise,.55)*8 + Math.pow(Math.abs(Math.sin((x+z*.72)*.105)),5)*4;
+ const ridge=Math.pow(ridgeNoise,.62)*10+Math.pow(Math.abs(noise(x*.39+4,z*.36-7)),1.5)*3;
  h+=mask*massif*(29+ridge);
  h+=mask*gauss(x,z,78,-83,17,20)*8;
  h+=mask*gauss(x,z,38,-48,20,28)*5;
@@ -66,14 +66,13 @@ function baseHeight(x,z){
  // Flatten the central town to exactly height 2 with soft boundaries.
  const town=smooth(48,40,Math.max(Math.abs(x),Math.abs(z-3)));
  h=h*(1-town)+2*town;
- // Flatten road beds into the same terrain surface.
- let rdRoad=1e4;for(const r of roadSamples)rdRoad=Math.min(rdRoad,distTo(x,z,r.pts));
- const roadBlend=1-smooth(2.3,5.2,rdRoad);
- const roadLevel=2.1;
- h=h*(1-roadBlend)+roadLevel*roadBlend;
  return h;
 }
-function height(x,z){return baseHeight(x,z)}
+// Sample the uncut ground along each road. Road beds then blend to these
+// elevations, so the Churam climbs naturally instead of becoming a flat strip.
+for(const r of roadSamples)r.ys=r.pts.map(p=>landHeight(p.x,p.z));
+function nearestRoad(x,z,pts){let best=1e9,index=0;for(let i=0;i<pts.length;i++){const dx=x-pts[i].x,dz=z-pts[i].z,d=dx*dx+dz*dz;if(d<best){best=d;index=i}}return {distance:Math.sqrt(best),index};}
+function height(x,z){let y=landHeight(x,z),best=1e9,roadY=y;for(const r of roadSamples){const hit=nearestRoad(x,z,r.pts);if(hit.distance<best){best=hit.distance;roadY=r.ys[hit.index]}}const blend=1-smooth(2.1,5.0,best);return y*(1-blend)+roadY*blend;}
 function zoneColor(x,z,y){
  const grass=new THREE.Color(0x729653),upland=new THREE.Color(0x66884d),wetland=new THREE.Color(0x8ca85f),paddy=new THREE.Color(0x9bb66e),town=new THREE.Color(0x82985a),sand=new THREE.Color(0xd9bd83),rock=new THREE.Color(0x77796b),forest=new THREE.Color(0x4f7747);
  const mountain=smooth(15,34,x)*smooth(-12,-36,z)*smooth(15,35,y);
