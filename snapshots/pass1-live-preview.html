@@ -69,7 +69,7 @@ function height(x,z){
 }
 function terrainColor(x,z,y){
  let c;
- if(z>225&&x>70)c=new THREE.Color(0xd3b77e);
+ if(z>185&&x>70&&z<292)c=new THREE.Color(0xd3b77e);
  else if(Math.abs(x+5)<176&&Math.abs(z-5)<116)c=new THREE.Color(0x789956);
  else if(x<-150&&z>10&&z<255)c=new THREE.Color(((Math.floor((x+400)/28)+Math.floor(z/24))%3===0)?0x9db56b:0x82a45e);
  else if(y>92)c=new THREE.Color(noise(x*.035,z*.035)>.04?0x4d7546:0x607e51);
@@ -101,7 +101,7 @@ const reservoirGeo=waterMask(7.5,(x,z)=>gauss(x,z,290,-40,92,59)>.12);
 const reservoir=new THREE.Mesh(reservoirGeo,mat(0x398f98,.22));scene.add(reservoir);
 // Curved dam wall closes the eastern valley; its feet meet the landform.
 const damCurve=path([[202,16],[238,36],[286,43],[335,33],[374,9]]),damPts=damCurve.getPoints(64),dv=[],di=[];
-for(let i=0;i<damPts.length;i++){let p=damPts[i],a=damPts[Math.max(0,i-1)],b=damPts[Math.min(damPts.length-1,i+1)],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1,nx=-dz/l,nz=dx/l,base=height(p.x,p.z);dv.push(p.x+nx*7,base+18,p.z+nz*7,p.x-nx*7,base,p.z-nz*7);if(i<damPts.length-1){let k=i*2;di.push(k,k+2,k+1,k+1,k+2,k+3)}}const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.Float32BufferAttribute(dv,3));dg.setIndex(di);dg.computeVertexNormals();scene.add(new THREE.Mesh(dg,mat(0x9b8060)));
+for(let i=0;i<damPts.length;i++){let p=damPts[i],a=damPts[Math.max(0,i-1)],b=damPts[Math.min(damPts.length-1,i+1)],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1,nx=-dz/l,nz=dx/l,base=height(p.x,p.z);dv.push(p.x+nx*7,26,p.z+nz*7,p.x-nx*7,base,p.z-nz*7);if(i<damPts.length-1){let k=i*2;di.push(k,k+2,k+1,k+1,k+2,k+3)}}const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.Float32BufferAttribute(dv,3));dg.setIndex(di);dg.computeVertexNormals();scene.add(new THREE.Mesh(dg,mat(0x9b8060)));
 const controlsTarget=new THREE.Vector3(0,22,0);camera.lookAt(controlsTarget);
 let zoom=1;function setCamera(){camera.position.set(0,690/zoom,940/zoom);camera.lookAt(controlsTarget)}
 renderer.domElement.addEventListener('wheel',e=>{e.preventDefault();zoom=clamp(zoom+(e.deltaY<0?.06:-.06),.9,1.12);setCamera()},{passive:false});
