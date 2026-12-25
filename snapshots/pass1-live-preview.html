@@ -172,7 +172,7 @@ for(let i=0;i<21000&&treeCount<forestLimit;i++){
   const rdType=rd>=13&&rd<39;
   const slope=terrainSlope(tx,tz);
   // Bamboo follows riverbanks; broadleaf favours steeper hills; areca fills low, gentle flats.
-  const type=rdType?2:(slope>.075?0:1);if(!treeGeos[type])continue;
+  const type=forestMode==='broadleaf'?0:(rdType?2:(slope>.075?0:1));if(!treeGeos[type])continue;
   const sc=.48+hash2(i,9.7)*.42;
   dummy.position.set(tx,ty+.05,tz);dummy.rotation.set(0,hash2(i,4.2)*Math.PI*2,0);
   dummy.scale.set(sc*(type===1?.92:1),sc*.5,sc*(type===2?1.18:1));dummy.updateMatrix();
@@ -185,6 +185,7 @@ contacts.count=treeCount;contacts.instanceMatrix.needsUpdate=true;scene.add(cont
 // Distance LOD: swap the detailed instanced meshes for lightweight trunk/canopy instances at overview distance.
 const farTrunks=[],farCrowns=[];
 for(let t=0;t<3;t++){
+ if(!treeGeos[t]){farTrunks.push(null);farCrowns.push(null);continue;}
  const fg=new THREE.CylinderGeometry(.32,.52,treeGeos[t].height*.72,5,1);fg.translate(0,treeGeos[t].height*.36,0);
  const cg=new THREE.SphereGeometry(t===2?2.1:t===1?2.7:4.1,5,4);cg.translate(0,treeGeos[t].height*.76,0);
  const fm=new THREE.InstancedMesh(fg,barkMat,MAX_TREES),cm=new THREE.InstancedMesh(cg,leafMats[t],MAX_TREES);
