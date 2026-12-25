@@ -25,9 +25,9 @@ function height(x,z){
  let h=5+noise(x*.045,z*.045)*2;
  // Northeast highland ridge: a broad, stepped green escarpment, not a real DEM.
  const ne=gauss(x,z,250,-215,210,185);
- h+=ne*(82+noise(x*.018,z*.018)*13);
- h+=gauss(x,z,325,-275,100,105)*46;
- h+=gauss(x,z,160,-270,105,80)*32;
+ h+=ne*(105+noise(x*.018,z*.018)*13);
+ h+=gauss(x,z,325,-275,100,105)*65;
+ h+=gauss(x,z,160,-270,105,80)*48;
  // Low central basin for the future town.
  h-=gauss(x,z,5,-5,220,150)*5;
  // Lower eastern valley for the reservoir basin.
@@ -46,7 +46,7 @@ for(let iz=0;iz<NZ;iz++)for(let ix=0;ix<NX;ix++){let a=iz*(NX+1)+ix,b=a+1,c=a+NX
 const tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));tg.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));tg.setIndex(indices);tg.computeVertexNormals();const land=new THREE.Mesh(tg,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,flatShading:true}));scene.add(land);
 // Sculpted mountain ridges as overlapping low-poly hill masses.
 function hill(cx,cz,sx,sz,sy,color,detail=7){const g=new THREE.IcosahedronGeometry(1,detail===7?2:1);const p=g.attributes.position;for(let i=0;i<p.count;i++){let n=1+noise(p.getX(i)*4+cx,p.getZ(i)*4+cz)*.075;p.setXYZ(i,p.getX(i)*n,p.getY(i)*n,p.getZ(i)*n)}g.computeVertexNormals();const m=new THREE.Mesh(g,mat(color));m.scale.set(sx,sy,sz);m.position.set(cx,height(cx,cz)+sy*.3,cz);scene.add(m)}
-[[160,-245,92,58,70,0x507f4a],[250,-285,112,62,96,0x477647],[345,-240,95,70,82,0x527e49],[295,-155,85,52,57,0x62894e],[105,-195,80,55,53,0x5b854d],[390,-300,72,58,64,0x477346]].forEach(a=>hill(...a));
+
 // Sea and coastal shelf on the southern/southeastern edge.
 const seaGeo=new THREE.PlaneGeometry(1100,420,1,1);seaGeo.rotateX(-Math.PI/2);const sea=new THREE.Mesh(seaGeo,M.sea);sea.position.set(170,-12,430);scene.add(sea);
 // Broad estuary/backwater channels on the west and southwest.
@@ -72,7 +72,7 @@ const churam=[];const cx=125,cz=-190;for(let i=0;i<9;i++){let z=cz-i*15,dir=i%2=
 // Reservoir basin in eastern valley, with a curved embankment dam.
 const RES={x:290,z:-40,rx:92,rz:58};
 const lake=new THREE.Mesh(new THREE.CircleGeometry(1,48),mat(0x398f98,.25));lake.rotation.x=-Math.PI/2;lake.scale.set(RES.rx,RES.rz,1);lake.position.set(RES.x,7,RES.z);scene.add(lake);
-const damCurve=new THREE.CatmullRomCurve3([[-20,-100],[15,-122],[58,-126],[100,-111],[133,-80]].map(([x,z])=>new THREE.Vector3(x,0,z)),false,'centripetal');const damPts=damCurve.getPoints(50),damV=[],damI=[];for(let i=0;i<damPts.length;i++){let p=damPts[i],a=damPts[Math.max(0,i-1)],b=damPts[Math.min(damPts.length-1,i+1)],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1,nx=-dz/l,nz=dx/l;damV.push(p.x+nx*7,10,p.z+nz*7,p.x-nx*7,2,p.z-nz*7);if(i<damPts.length-1){let k=i*2;damI.push(k,k+2,k+1,k+1,k+2,k+3)}}const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.Float32BufferAttribute(damV,3));dg.setIndex(damI);dg.computeVertexNormals();scene.add(new THREE.Mesh(dg,M.dam));
+const damCurve=new THREE.CatmullRomCurve3([[202,16],[238,36],[286,43],[335,33],[374,9]].map(([x,z])=>new THREE.Vector3(x,0,z)),false,'centripetal');const damPts=damCurve.getPoints(50),damV=[],damI=[];for(let i=0;i<damPts.length;i++){let p=damPts[i],a=damPts[Math.max(0,i-1)],b=damPts[Math.min(damPts.length-1,i+1)],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1,nx=-dz/l,nz=dx/l;damV.push(p.x+nx*7,10,p.z+nz*7,p.x-nx*7,2,p.z-nz*7);if(i<damPts.length-1){let k=i*2;damI.push(k,k+2,k+1,k+1,k+2,k+3)}}const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.Float32BufferAttribute(damV,3));dg.setIndex(damI);dg.computeVertexNormals();scene.add(new THREE.Mesh(dg,M.dam));
 // Tea rows on the slopes around the reservoir, drawn as thin contour-following terraces.
 for(let r=0;r<8;r++){let z=-155+r*13,pts=[];for(let i=0;i<18;i++){let x=165+i*15;pts.push([x,z+Math.sin(i*.34+r*.5)*4])}road(pts,1.8,0x8ea45a)}
 // Narrow dirt track from forest-reserve zone toward the dam access.
