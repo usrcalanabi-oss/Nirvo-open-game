@@ -29,7 +29,9 @@ function height(x,z){
  h+=gauss(x,z,325,-275,100,105)*46;
  h+=gauss(x,z,160,-270,105,80)*32;
  // Low central basin for the future town.
- h-=gauss(x,z,5,-5,220,150)*5;\n // Lower eastern valley for the reservoir basin.\n h-=gauss(x,z,290,-40,125,85)*26;
+ h-=gauss(x,z,5,-5,220,150)*5;
+ // Lower eastern valley for the reservoir basin.
+ h-=gauss(x,z,290,-40,125,85)*26;
  // Western paddy/backwater plain.
  h-=gauss(x,z,-255,100,230,205)*3;
  // Soft south-eastern coast shelf.
@@ -55,7 +57,9 @@ ribbon([[-385,135],[-335,175],[-285,205],[-230,235],[-170,250],[-110,285],[-35,3
 ribbon([[-320,45],[-260,15],[-205,-18],[-160,-45],[-95,-60],[-25,-80]],18,1.5,westWater);
 // Backwater islands, paddy parcels and embanked field strips.
 function patch(x,z,sx,sz,y,color,rot=0){const g=new THREE.CircleGeometry(1,7);g.rotateX(-Math.PI/2);const m=new THREE.Mesh(g,mat(color));m.scale.set(sx,sz,1);m.rotation.y=rot;m.position.set(x,y,z);scene.add(m)}
-[[-290,55,28,15],[-220,190,24,14],[-160,220,19,11],[-90,255,26,12],[-335,160,17,12]].forEach(([x,z,sx,sz])=>patch(x,z,sx,sz,4,0x63894c));\n// Dark, compact forest reserve near the dam; vegetation models are intentionally deferred.\npatch(205,-82,48,28,height(205,-82)+1,0x3e6840,.18);
+[[-290,55,28,15],[-220,190,24,14],[-160,220,19,11],[-90,255,26,12],[-335,160,17,12]].forEach(([x,z,sx,sz])=>patch(x,z,sx,sz,4,0x63894c));
+// Dark, compact forest reserve near the dam; vegetation models are intentionally deferred.
+patch(205,-82,48,28,height(205,-82)+1,0x3e6840,.18);
 for(let r=0;r<5;r++)for(let c=0;c<7;c++){let x=-360+c*39+(r%2)*5,z=90+r*28;let p=patch(x,z,16,10,3,((r+c)%3===0)?0x9eb86b:0x83a65e,(r%2)*.08);}
 // Central reserved town plateau and road grid (no buildings).
 const plateau=new THREE.Mesh(new THREE.CircleGeometry(1,12),mat(0x789956));plateau.rotation.x=-Math.PI/2;plateau.scale.set(175,112,1);plateau.position.set(-5,height(-5,5)+.5,5);scene.add(plateau);
