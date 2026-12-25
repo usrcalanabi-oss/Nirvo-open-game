@@ -137,18 +137,46 @@ const treeRoadLines=[
  [[-167,221],[-120,185],[-74,99],[-61,296]]
 ];
 const dummy=new THREE.Object3D();let treeCount=0;
+const treePositions=[];
+function riverDistance(x,z){let d=Infinity;for(const line of riverLines)for(let j=0;j<line.length-1;j++){const [ax,az]=line[j],[bx,bz]=line[j+1],dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)));d=Math.min(d,Math.hypot(x-(ax+t*dx),z-(az+t*dz)));}return d;}
+function terrainSlope(x,z){const e=H(x,z),ex=H(x+8,z),ez=H(x,z+8);return Math.hypot(ex-e,ez-e)/8;}
 for(let i=0;i<21000&&treeCount<MAX_TREES;i++){
-  const lx=(hash2(i*1.7,3.1)*2-1)*145,lz=(hash2(i*2.9,8.3)*2-1)*145,tx=OX+lx*S,tz=OZ+lz*S,ty=H(tx,tz);
+  // Clustered sampling: compact groves distributed over the complete map footprint.
+  const gx=Math.floor(hash2(i*.137,3.1)*10)-5,gz=Math.floor(hash2(i*.193,8.3)*10)-5;
+  const lx=gx*29+(hash2(i*1.7,3.1)-.5)*28,lz=gz*29+(hash2(i*2.9,8.3)-.5)*28;
+  const tx=OX+lx*S,tz=OZ+lz*S,ty=H(tx,tz);
   if(insideLake(tx,tz)||Math.hypot(lx,lz-22)<22)continue;
-  if(riverLines.some(line=>nearLine(tx,tz,line,14)))continue;
-  if(treeRoadLines.some(line=>nearLine(tx,tz,line,10)))continue;
-  if([[-240,-280],[-88,-161],[-74,99],[274,-6],[499,-18],[379,-338],[-167,221]].some(([cx,cz])=>Math.hypot(tx-cx,tz-cz)<43))continue;
-  const rd=Math.abs(lx-Math.sin(lz*.045)*6);if(rd<7&&lz>-42&&lz<62)continue;
-  const type=i%3,sc=.48+hash2(i,9.7)*.42;dummy.position.set(tx,ty+.05,tz);dummy.rotation.set(0,hash2(i,4.2)*Math.PI*2,0);dummy.scale.set(sc*(type===1?.92:1),sc*.5,sc*(type===2?1.18:1));dummy.updateMatrix();
-  treeTrunks[type].setMatrixAt(treeCounts[type],dummy.matrix);treeCrowns[type].setMatrixAt(treeCounts[type],dummy.matrix);contacts.setMatrixAt(treeCount,new THREE.Matrix4().makeTranslation(tx,ty+.12,tz));treeCounts[type]++;treeCount++;
+  const rd=riverDistance(tx,tz);
+  // Preserve an open river corridor; bamboo occupies the outer riparian bank only.
+  if(rd<13)continue;
+  if(treeRoadLines.some(line=>nearLine(tx,tz,line,13)))continue;
+  if([[-240,-280],[-88,-161],[-74,99],[274,-6],[499,-18],[379,-338],[-167,221]].some(([cx,cz])=>Math.hypot(tx-cx,tz-cz)<49))continue;
+  // Keep the dam, crest, gate apron and reservoir access completely unobstructed.
+  if(Math.hypot(tx+525,tz+185)<78||nearLine(tx,tz,[[-570,-185],[-525,-185],[-480,-185]],55))continue;
+  const rdType=rd>=13&&rd<39;
+  const slope=terrainSlope(tx,tz);
+  // Bamboo follows riverbanks; broadleaf favours steeper hills; areca fills low, gentle flats.
+  const type=rdType?2:(slope>.075?0:1);
+  const sc=.48+hash2(i,9.7)*.42;
+  dummy.position.set(tx,ty+.05,tz);dummy.rotation.set(0,hash2(i,4.2)*Math.PI*2,0);
+  dummy.scale.set(sc*(type===1?.92:1),sc*.5,sc*(type===2?1.18:1));dummy.updateMatrix();
+  treeTrunks[type].setMatrixAt(treeCounts[type],dummy.matrix);treeCrowns[type].setMatrixAt(treeCounts[type],dummy.matrix);
+  contacts.setMatrixAt(treeCount,new THREE.Matrix4().makeTranslation(tx,ty+.12,tz));
+  treeCounts[type]++;treePositions.push([tx,ty,tz]);treeCount++;
 }
-for(let t=0;t<3;t++){treeTrunks[t].count=treeCounts[t];treeTrunks[t].instanceMatrix.needsUpdate=true;treeTrunks[t].castShadow=true;treeTrunks[t].receiveShadow=true;scene.add(treeTrunks[t]);treeCrowns[t].count=treeCounts[t];treeCrowns[t].instanceMatrix.needsUpdate=true;treeCrowns[t].castShadow=true;scene.add(treeCrowns[t]);}
+for(let t=0;t<3;t++){treeTrunks[t].count=treeCounts[t];treeTrunks[t].instanceMatrix.needsUpdate=true;treeTrunks[t].castShadow=false;treeTrunks[t].receiveShadow=false;scene.add(treeTrunks[t]);treeCrowns[t].count=treeCounts[t];treeCrowns[t].instanceMatrix.needsUpdate=true;treeCrowns[t].castShadow=false;scene.add(treeCrowns[t]);}
 contacts.count=treeCount;contacts.instanceMatrix.needsUpdate=true;scene.add(contacts);
+// Distance LOD: swap the detailed instanced meshes for lightweight trunk/canopy instances at overview distance.
+const farTrunks=[],farCrowns=[];
+for(let t=0;t<3;t++){
+ const fg=new THREE.CylinderGeometry(.32,.52,treeGeos[t].height*.72,5,1);fg.translate(0,treeGeos[t].height*.36,0);
+ const cg=new THREE.SphereGeometry(t===2?2.1:t===1?2.7:4.1,5,4);cg.translate(0,treeGeos[t].height*.76,0);
+ const fm=new THREE.InstancedMesh(fg,barkMat,MAX_TREES),cm=new THREE.InstancedMesh(cg,leafMats[t],MAX_TREES);
+ fm.count=treeCounts[t];cm.count=treeCounts[t];
+ for(let k=0;k<treeCounts[t];k++){fm.setMatrixAt(k,treeTrunks[t].instanceMatrix.array.length?new THREE.Matrix4().fromArray(treeTrunks[t].instanceMatrix.array,k*16):dummy.matrix);cm.setMatrixAt(k,new THREE.Matrix4().fromArray(treeCrowns[t].instanceMatrix.array,k*16));}
+ fm.instanceMatrix.needsUpdate=true;cm.instanceMatrix.needsUpdate=true;fm.castShadow=false;cm.castShadow=false;farTrunks.push(fm);farCrowns.push(cm);scene.add(fm,cm);
+}
+function updateForestLOD(){const overview=camera.position.distanceTo(controls.target)>620;for(let t=0;t<3;t++){treeTrunks[t].visible=!overview;treeCrowns[t].visible=!overview;farTrunks[t].visible=overview;farCrowns[t].visible=overview;}}
 function road(points){
  const curve=new THREE.CatmullRomCurve3(points.map(([x,z])=>new THREE.Vector3(x,H(x,z)+.35,z)),false,'catmullrom',.22);
  const samples=curve.getPoints(220),half=4.2;
@@ -190,7 +218,7 @@ mapBtn.addEventListener('click',()=>{if(!mapMode){savedCam.copy(camera.position)
  for(const m of treeCrowns){m.material.opacity=1;m.material.transparent=false;}for(const m of treeTrunks){m.material.opacity=1;m.material.transparent=false;}
  mapBtn.textContent='TOP-DOWN MAP';mapMode=false}camera.lookAt(controls.target);controls.update()});
 const northEl=document.getElementById('north');document.querySelectorAll('#north').forEach((el,i)=>{if(i>0)el.remove()});const renderView=new URLSearchParams(location.search).get('render');if(renderView==='top'){camera.up.set(0,0,-1);camera.position.set(0,1040,0);controls.target.set(0,0,0);camera.fov=66;camera.updateProjectionMatrix()}else if(renderView==='side'){camera.position.set(0,650,780);controls.target.set(0,25,0)}camera.lookAt(controls.target);controls.update();
-function animate(){requestAnimationFrame(animate);controls.update();const visible=[];for(const sp of labelSprites){const d=camera.position.distanceTo(sp.position),fh=2*Math.tan(camera.fov*Math.PI/360)*d;sp.scale.set(fh*.12,fh*.019,1);sp.visible=true;const q=sp.position.clone().project(camera),w=.12/(2*Math.tan(camera.fov*Math.PI/360)*camera.aspect),h=.019/(2*Math.tan(camera.fov*Math.PI/360));const box=[q.x-w,q.y-h,q.x+w,q.y+h];if(visible.some(b=>box[0]<b[2]+.008&&box[2]>b[0]-.008&&box[1]<b[3]+.01&&box[3]>b[1]-.01))sp.visible=false;else visible.push(box);}const floor=H(camera.position.x,camera.position.z)+7;if(camera.position.y<floor)camera.position.y=floor;const targetFloor=H(controls.target.x,controls.target.z)+2;if(controls.target.y<targetFloor)controls.target.y=targetFloor;
+function animate(){requestAnimationFrame(animate);controls.update();updateForestLOD();const visible=[];for(const sp of labelSprites){const d=camera.position.distanceTo(sp.position),fh=2*Math.tan(camera.fov*Math.PI/360)*d;sp.scale.set(fh*.12,fh*.019,1);sp.visible=true;const q=sp.position.clone().project(camera),w=.12/(2*Math.tan(camera.fov*Math.PI/360)*camera.aspect),h=.019/(2*Math.tan(camera.fov*Math.PI/360));const box=[q.x-w,q.y-h,q.x+w,q.y+h];if(visible.some(b=>box[0]<b[2]+.008&&box[2]>b[0]-.008&&box[1]<b[3]+.01&&box[3]>b[1]-.01))sp.visible=false;else visible.push(box);}const floor=H(camera.position.x,camera.position.z)+7;if(camera.position.y<floor)camera.position.y=floor;const targetFloor=H(controls.target.x,controls.target.z)+2;if(controls.target.y<targetFloor)controls.target.y=targetFloor;
  const dir=new THREE.Vector3();camera.getWorldDirection(dir);northEl.style.transform='rotate('+(-Math.atan2(dir.x,-dir.z))+'rad)';
  for(const sp of labelSprites)sp.quaternion.copy(camera.quaternion);
  renderer.render(scene,camera)}animate();
