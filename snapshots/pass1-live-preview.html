@@ -144,7 +144,7 @@ function makeTreeGeometry(type){
  }else{
   // Nine slender leaning culms with leaves placed along their upper halves.
   for(let k=0;k<8;k++){const a=k*Math.PI*2/9,r=.55+(k%3)*.28,x=Math.cos(a)*r,z=Math.sin(a)*r,leanX=Math.cos(a)*(.8+(k%3)*.28),leanZ=Math.sin(a)*(.8+(k%3)*.28),h=height*(.84+(k%4)*.04);
-   const stem=new THREE.CylinderGeometry(.12,.19,h,4,1);const p=stem.attributes.position;for(let j=0;j<p.count;j++){const y=p.getY(j);p.setX(j,p.getX(j)+leanX*y/h);p.setZ(j,p.getZ(j)+leanZ*y/h);}p.needsUpdate=true;stem.translate(x,h/2,z);stem.computeVertexNormals();parts.push(stem);
+   const stem=new THREE.CylinderGeometry(.12,.19,h,4,1,true);const p=stem.attributes.position;for(let j=0;j<p.count;j++){const y=p.getY(j);p.setX(j,p.getX(j)+leanX*y/h);p.setZ(j,p.getZ(j)+leanZ*y/h);}p.needsUpdate=true;stem.translate(x,h/2,z);stem.computeVertexNormals();parts.push(stem);
    for(let j=0;j<3;j++){const yy=h*(.57+j*.12),side=j%2?1:-1,leaf=new THREE.PlaneGeometry(1.65,.34,1,1);leaf.translate(x+leanX*yy/h+side*.65,yy,z+leanZ*yy/h);leaf.rotateZ(side*.55);leaf.rotateX(.28);parts.push(leaf);}
   }
  }
