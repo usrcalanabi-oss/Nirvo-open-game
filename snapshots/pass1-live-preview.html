@@ -11,14 +11,14 @@
 import * as THREE from 'three';
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xa7c5bb);
 const camera=new THREE.PerspectiveCamera(43,innerWidth/innerHeight,.1,2600);
-camera.position.set(0,690,940);
+camera.position.set(0,640,850);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.35));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.shadowMap.enabled=false;document.body.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xfff2d5,0x526b4b,2.0));const sun=new THREE.DirectionalLight(0xffe1b2,2.0);sun.position.set(-300,550,280);scene.add(sun);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),smooth=(a,b,x)=>{let t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 const noise=(x,z)=>Math.sin(x*1.71+z*.83)*.5+Math.sin(x*.73-z*1.43)*.25+Math.sin(x*3.1+z*2.6)*.12;
 const gauss=(x,z,cx,cz,rx,rz)=>{let a=(x-cx)/rx,b=(z-cz)/rz;return Math.exp(-(a*a+b*b)*1.7)};
-const W=760,D=640,NX=190,NZ=160;
+const W=900,D=760,NX=225,NZ=190;
 const path=(arr)=>new THREE.CatmullRomCurve3(arr.map(([x,z])=>new THREE.Vector3(x,0,z)),false,'centripetal');
 const churamPts=[];const left=92,right=242,z0=-150,pitch=18;churamPts.push([left,z0+8]);for(let row=0;row<10;row++){let z=z0-row*pitch,end=row%2===0?right:left;churamPts.push([end,z]);if(row<9){let out=row%2===0?1:-1;churamPts.push([end+out*10,z-4],[end,z-9]);}}
 const paths=[
@@ -51,11 +51,11 @@ function height(x,z){
  h-=gauss(x,z,290,-40,125,85)*35;
  h-=gauss(x,z,-255,100,230,205)*3;
  // Rounded coastal shelf descends continuously into the sea.
- h-=smooth(175,295,z+245)*30;
+ h-=smooth(180,305,z+245+20*Math.sin(x*.012))*42;
  h+=noise(x*.095,z*.095)*1.0;
  // River/backwater channels are carved into this same surface.
  let rd=1e9;for(const pts of riverSamples)rd=Math.min(rd,distTo(x,z,pts));
- h-= (1-smooth(7,19,rd))*13;
+ h-= (1-smooth(7,19,rd))*25;
  // Reservoir basin is a real depression in the terrain mesh.
  h-=gauss(x,z,290,-40,92,59)*31;
  // Continuous roads are recessed into the same terrain surface.
@@ -94,7 +94,7 @@ function waterMask(level,region){
  const v=[],idx=[];for(let iz=0;iz<NZ;iz++)for(let ix=0;ix<NX;ix++){let x=-W/2+(ix+.5)*W/NX,z=-D/2+(iz+.5)*D/NZ,y=height(x,z);if(y<level&&region(x,z)){let k=v.length/3;const dx=W/NX*.52,dz=D/NZ*.52;v.push(x-dx,level,z-dz,x+dx,level,z-dz,x-dx,level,z+dz,x+dx,level,z+dz);idx.push(k,k+2,k+1,k+1,k+2,k+3)}}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setIndex(idx);g.computeVertexNormals();return g;
 }
 // A single sea-level surface, clipped to the carved coast and backwater channels.
-const seaGeo=waterMask(1.5,(x,z)=>z>185||riverSamples.some(p=>distTo(x,z,p)<11));
+const seaGeo=waterMask(-12,(x,z)=>z>250+20*Math.sin(x*.012)||riverSamples.some(p=>distTo(x,z,p)<11));
 const sea=new THREE.Mesh(seaGeo,mat(0x287f91,.24));scene.add(sea);
 // One reservoir-level water surface, only inside the carved eastern basin.
 const reservoirGeo=waterMask(7.5,(x,z)=>gauss(x,z,290,-40,92,59)>.12);
