@@ -190,7 +190,7 @@ for(let i=0;i<21000&&treeCount<forestLimit;i++){
   const sc=.48+hash2(i,9.7)*.42;
   dummy.position.set(tx,ty+.05,tz);dummy.rotation.set(0,hash2(i,4.2)*Math.PI*2,0);
   dummy.scale.set(sc*(type===1?.92:1),sc*.5,sc*(type===2?1.18:1));dummy.updateMatrix();
-  treeTrunks[type].setMatrixAt(treeCounts[type],dummy.matrix);treeMeshes[type].setMatrixAt(treeCounts[type],dummy.matrix);
+  treeMeshes[type].setMatrixAt(treeCounts[type],dummy.matrix);
   contacts.setMatrixAt(treeCount,new THREE.Matrix4().makeTranslation(tx,ty+.12,tz));
   treeCounts[type]++;treePositions.push([tx,ty,tz]);treeCount++;
 }
@@ -201,11 +201,10 @@ const farTrunks=[],farCrowns=[];
 for(let t=0;t<3;t++){
  if(!treeGeos[t]){farTrunks.push(null);farCrowns.push(null);continue;}
  const fg=new THREE.CylinderGeometry(.32,.52,treeGeos[t].height*.72,5,1);fg.translate(0,treeGeos[t].height*.36,0);
- const cg=new THREE.SphereGeometry(t===2?2.1:t===1?2.7:4.1,5,4);cg.translate(0,treeGeos[t].height*.76,0);
- const fm=new THREE.InstancedMesh(fg,barkMat,MAX_TREES),cm=new THREE.InstancedMesh(cg,leafMats[t],MAX_TREES);
- fm.count=treeCounts[t];cm.count=treeCounts[t];
- for(let k=0;k<treeCounts[t];k++){fm.setMatrixAt(k,treeTrunks[t].instanceMatrix.array.length?new THREE.Matrix4().fromArray(treeTrunks[t].instanceMatrix.array,k*16):dummy.matrix);cm.setMatrixAt(k,new THREE.Matrix4().fromArray(treeCrowns[t].instanceMatrix.array,k*16));}
- fm.instanceMatrix.needsUpdate=true;cm.instanceMatrix.needsUpdate=true;fm.castShadow=false;cm.castShadow=false;farTrunks.push(fm);farCrowns.push(cm);scene.add(fm,cm);
+ const cg=new THREE.SphereGeometry(t===0?3.8:t===1?2.7:2.1,5,4);cg.translate(0,treeGeos[t].height*.76,0);
+ const simple=combineTree(fg,cg),fm=new THREE.InstancedMesh(simple,[barkMat,leafMats[t]],MAX_TREES);fm.count=treeCounts[t];
+ for(let k=0;k<treeCounts[t];k++)fm.setMatrixAt(k,new THREE.Matrix4().fromArray(treeMeshes[t].instanceMatrix.array,k*16));
+ fm.instanceMatrix.needsUpdate=true;fm.castShadow=false;farTrunks.push(fm);farCrowns.push(null);scene.add(fm);
 }
 function updateForestLOD(){const overview=camera.position.distanceTo(controls.target)>620;for(let t=0;t<3;t++){if(!treeMeshes[t])continue;treeMeshes[t].visible=!overview;if(farTrunks[t])farTrunks[t].visible=overview;}}
 function road(points){
