@@ -173,8 +173,9 @@ function riverDistance(x,z){let d=Infinity;for(const line of riverLines)for(let 
 function terrainSlope(x,z){const e=H(x,z),ex=H(x+8,z),ez=H(x,z+8);return Math.hypot(ex-e,ez-e)/8;}
 for(let i=0;i<21000&&treeCount<forestLimit;i++){
   // Clustered sampling: compact groves distributed over the complete map footprint.
-  const gx=Math.floor(hash2(i*.137,3.1)*10)-5,gz=Math.floor(hash2(i*.193,8.3)*10)-5;
-  const lx=gx*29+(hash2(i*1.7,3.1)-.5)*28,lz=gz*29+(hash2(i*2.9,8.3)-.5)*28;
+  const gx=Math.floor(hash2(i*.137,3.1)*7)-3,gz=Math.floor(hash2(i*.193,8.3)*7)-3;
+  const lx=gx*38+(hash2(i*1.7,3.1)-.5)*27,lz=gz*38+(hash2(i*2.9,8.3)-.5)*27;
+  if(hash2(i*4.7,2.8)>.84)continue; // clear gaps between dense hill groves
   const tx=OX+lx*S,tz=OZ+lz*S,ty=H(tx,tz);
   if(insideLake(tx,tz)||Math.hypot(lx,lz-22)<22)continue;
   const rd=riverDistance(tx,tz);
