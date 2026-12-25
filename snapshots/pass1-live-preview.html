@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xa7c5bb);
-const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,2500);camera.position.set(450,470,610);
+const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,2500);camera.position.set(0,760,800);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.shadowMap.enabled=false;document.body.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xfff3d8,0x536d4d,2.15));const sun=new THREE.DirectionalLight(0xffe2b2,2.2);sun.position.set(-320,520,280);scene.add(sun);
 const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,20,0);controls.enableDamping=true;controls.dampingFactor=.08;controls.minDistance=250;controls.maxDistance=1150;controls.maxPolarAngle=1.43;controls.rotateSpeed=.8;
@@ -29,7 +29,7 @@ function height(x,z){
  h+=gauss(x,z,325,-275,100,105)*46;
  h+=gauss(x,z,160,-270,105,80)*32;
  // Low central basin for the future town.
- h-=gauss(x,z,5,-5,220,150)*5;
+ h-=gauss(x,z,5,-5,220,150)*5;\n // Lower eastern valley for the reservoir basin.\n h-=gauss(x,z,290,-40,125,85)*26;
  // Western paddy/backwater plain.
  h-=gauss(x,z,-255,100,230,205)*3;
  // Soft south-eastern coast shelf.
@@ -55,7 +55,7 @@ ribbon([[-385,135],[-335,175],[-285,205],[-230,235],[-170,250],[-110,285],[-35,3
 ribbon([[-320,45],[-260,15],[-205,-18],[-160,-45],[-95,-60],[-25,-80]],18,1.5,westWater);
 // Backwater islands, paddy parcels and embanked field strips.
 function patch(x,z,sx,sz,y,color,rot=0){const g=new THREE.CircleGeometry(1,7);g.rotateX(-Math.PI/2);const m=new THREE.Mesh(g,mat(color));m.scale.set(sx,sz,1);m.rotation.y=rot;m.position.set(x,y,z);scene.add(m)}
-[[-290,55,28,15],[-220,190,24,14],[-160,220,19,11],[-90,255,26,12],[-335,160,17,12]].forEach(([x,z,sx,sz])=>patch(x,z,sx,sz,4,0x63894c));
+[[-290,55,28,15],[-220,190,24,14],[-160,220,19,11],[-90,255,26,12],[-335,160,17,12]].forEach(([x,z,sx,sz])=>patch(x,z,sx,sz,4,0x63894c));\n// Dark, compact forest reserve near the dam; vegetation models are intentionally deferred.\npatch(205,-82,48,28,height(205,-82)+1,0x3e6840,.18);
 for(let r=0;r<5;r++)for(let c=0;c<7;c++){let x=-360+c*39+(r%2)*5,z=90+r*28;let p=patch(x,z,16,10,3,((r+c)%3===0)?0x9eb86b:0x83a65e,(r%2)*.08);}
 // Central reserved town plateau and road grid (no buildings).
 const plateau=new THREE.Mesh(new THREE.CircleGeometry(1,12),mat(0x789956));plateau.rotation.x=-Math.PI/2;plateau.scale.set(175,112,1);plateau.position.set(-5,height(-5,5)+.5,5);scene.add(plateau);
@@ -67,18 +67,18 @@ for(let x=-130;x<=130;x+=52)road([[x,-90],[x,-30],[x,35],[x,95]],5);
 const churam=[];const cx=125,cz=-190;for(let i=0;i<9;i++){let z=cz-i*15,dir=i%2===0?1:-1;let edge=dir===1?205:75;let bend=dir===1?edge:edge; if(i===0)churam.push([75,z+9]);churam.push([bend,z],[dir===1?edge-9:edge+9,z-5]);}churam.push([110,-330]);road(churam,6,0x5c5141);
 // Reservoir basin in eastern valley, with a curved embankment dam.
 const RES={x:290,z:-40,rx:92,rz:58};
-const lake=new THREE.Mesh(new THREE.CircleGeometry(1,48),mat(0x398f98,.25));lake.rotation.x=-Math.PI/2;lake.scale.set(RES.rx,RES.rz,1);lake.position.set(RES.x,18,RES.z);scene.add(lake);
-const damCurve=new THREE.CatmullRomCurve3([[-20,-100],[15,-122],[58,-126],[100,-111],[133,-80]].map(([x,z])=>new THREE.Vector3(x,0,z)),false,'centripetal');const damPts=damCurve.getPoints(50),damV=[],damI=[];for(let i=0;i<damPts.length;i++){let p=damPts[i],a=damPts[Math.max(0,i-1)],b=damPts[Math.min(damPts.length-1,i+1)],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1,nx=-dz/l,nz=dx/l;damV.push(p.x+nx*7,20,p.z+nz*7,p.x-nx*7,4,p.z-nz*7);if(i<damPts.length-1){let k=i*2;damI.push(k,k+2,k+1,k+1,k+2,k+3)}}const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.Float32BufferAttribute(damV,3));dg.setIndex(damI);dg.computeVertexNormals();scene.add(new THREE.Mesh(dg,M.dam));
+const lake=new THREE.Mesh(new THREE.CircleGeometry(1,48),mat(0x398f98,.25));lake.rotation.x=-Math.PI/2;lake.scale.set(RES.rx,RES.rz,1);lake.position.set(RES.x,7,RES.z);scene.add(lake);
+const damCurve=new THREE.CatmullRomCurve3([[-20,-100],[15,-122],[58,-126],[100,-111],[133,-80]].map(([x,z])=>new THREE.Vector3(x,0,z)),false,'centripetal');const damPts=damCurve.getPoints(50),damV=[],damI=[];for(let i=0;i<damPts.length;i++){let p=damPts[i],a=damPts[Math.max(0,i-1)],b=damPts[Math.min(damPts.length-1,i+1)],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1,nx=-dz/l,nz=dx/l;damV.push(p.x+nx*7,10,p.z+nz*7,p.x-nx*7,2,p.z-nz*7);if(i<damPts.length-1){let k=i*2;damI.push(k,k+2,k+1,k+1,k+2,k+3)}}const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.Float32BufferAttribute(damV,3));dg.setIndex(damI);dg.computeVertexNormals();scene.add(new THREE.Mesh(dg,M.dam));
 // Tea rows on the slopes around the reservoir, drawn as thin contour-following terraces.
 for(let r=0;r<8;r++){let z=-155+r*13,pts=[];for(let i=0;i<18;i++){let x=165+i*15;pts.push([x,z+Math.sin(i*.34+r*.5)*4])}road(pts,1.8,0x8ea45a)}
 // Narrow dirt track from forest-reserve zone toward the dam access.
-road([[195,-15],[220,-25],[238,-47],[252,-70],[268,-83]],3,0x8c7553);
+road([[166,-25],[190,-48],[210,-70],[238,-86],[268,-83]],3,0x8c7553);
 // South-east sandy beach and sea-side jetty area.
 const beach=new THREE.Mesh(new THREE.PlaneGeometry(265,86),M.sand);beach.rotation.x=-Math.PI/2;beach.position.set(260,3,255);scene.add(beach);
 const jetty=new THREE.Mesh(new THREE.BoxGeometry(13,2,105),M.dam);jetty.position.set(310,5,330);scene.add(jetty);
 road([[160,200],[215,215],[270,235],[310,270]],5);
 // Simple animated water surface shimmer.
 const waterMeshes=[sea,lake];let t=0;
-function animate(){requestAnimationFrame(animate);t+=.012;waterMeshes.forEach((m,i)=>{m.position.y=(i===0?-12:18)+Math.sin(t+i)*.35});controls.update();const d=new THREE.Vector3();camera.getWorldDirection(d);document.getElementById('north').style.transform='rotate('+(-Math.atan2(d.x,-d.z))+'rad)';renderer.render(scene,camera)}
+function animate(){requestAnimationFrame(animate);t+=.012;waterMeshes.forEach((m,i)=>{m.position.y=(i===0?-12:7)+Math.sin(t+i)*.35});controls.update();const d=new THREE.Vector3();camera.getWorldDirection(d);document.getElementById('north').style.transform='rotate('+(-Math.atan2(d.x,-d.z))+'rad)';renderer.render(scene,camera)}
 animate();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5))});
 </script></body></html>
