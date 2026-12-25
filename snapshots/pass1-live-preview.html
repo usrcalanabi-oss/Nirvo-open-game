@@ -84,14 +84,14 @@ function terrainColor(x,z,y){
  if(teaD<1.6)c.lerp(new THREE.Color(0x91a85c),.75);
  return c;
 }
-const positions=[],colors=[],indices=[];
-for(let iz=0;iz<=NZ;iz++)for(let ix=0;ix<=NX;ix++){let x=-W/2+W*ix/NX,z=-D/2+D*iz/NZ,y=height(x,z);positions.push(x,y,z);let c=terrainColor(x,z,y);colors.push(c.r,c.g,c.b)}
+const positions=[],colors=[],indices=[],heightGrid=[];
+for(let iz=0;iz<=NZ;iz++)for(let ix=0;ix<=NX;ix++){let x=-W/2+W*ix/NX,z=-D/2+D*iz/NZ,y=height(x,z);heightGrid.push(y);positions.push(x,y,z);let c=terrainColor(x,z,y);colors.push(c.r,c.g,c.b)}
 for(let iz=0;iz<NZ;iz++)for(let ix=0;ix<NX;ix++){let a=iz*(NX+1)+ix,b=a+1,c=a+NX+1,d=c+1;if((ix+iz)%2)indices.push(a,c,b,b,c,d);else indices.push(a,c,d,a,d,b)}
 const terrainGeo=new THREE.BufferGeometry();terrainGeo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));terrainGeo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));terrainGeo.setIndex(indices);terrainGeo.computeVertexNormals();
 scene.add(new THREE.Mesh(terrainGeo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,flatShading:true})));
 const mat=(c,r=.4)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:.02});
 function waterMask(level,region){
- const v=[],idx=[];for(let iz=0;iz<NZ;iz++)for(let ix=0;ix<NX;ix++){let x=-W/2+(ix+.5)*W/NX,z=-D/2+(iz+.5)*D/NZ,y=height(x,z);if(y<level&&region(x,z)){let k=v.length/3;const dx=W/NX*.52,dz=D/NZ*.52;v.push(x-dx,level,z-dz,x+dx,level,z-dz,x-dx,level,z+dz,x+dx,level,z+dz);idx.push(k,k+2,k+1,k+1,k+2,k+3)}}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setIndex(idx);g.computeVertexNormals();return g;
+ const v=[],idx=[];for(let iz=0;iz<NZ;iz++)for(let ix=0;ix<NX;ix++){let a=iz*(NX+1)+ix,b=a+1,d=a+NX+1,e=d+1;let y=(heightGrid[a]+heightGrid[b]+heightGrid[d]+heightGrid[e])*.25;let x=-W/2+(ix+.5)*W/NX,z=-D/2+(iz+.5)*D/NZ;if(y<level&&region(x,z)){let k=v.length/3;const dx=W/NX*.52,dz=D/NZ*.52;v.push(x-dx,level,z-dz,x+dx,level,z-dz,x-dx,level,z+dz,x+dx,level,z+dz);idx.push(k,k+2,k+1,k+1,k+2,k+3)}}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setIndex(idx);g.computeVertexNormals();return g;
 }
 // A single sea-level surface, clipped to the carved coast and backwater channels.
 const seaGeo=waterMask(-12,(x,z)=>z>250+20*Math.sin(x*.012)||riverSamples.some(p=>distTo(x,z,p)<11));
