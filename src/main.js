@@ -10,8 +10,13 @@ import './style.css';
 const isMobile = matchMedia('(pointer:coarse)').matches || innerWidth < 760;
 const app = document.querySelector('#app');
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#b9d6e5');
-scene.fog = new THREE.FogExp2('#d8c6a6', isMobile ? 0.00048 : 0.00034);
+const skyCanvas=document.createElement('canvas'); skyCanvas.width=2; skyCanvas.height=256;
+const skyCtx=skyCanvas.getContext('2d'), skyGrad=skyCtx.createLinearGradient(0,0,0,256);
+skyGrad.addColorStop(0,'#79b7df'); skyGrad.addColorStop(.48,'#b8d7df'); skyGrad.addColorStop(.78,'#e8c99d'); skyGrad.addColorStop(1,'#f0d7aa');
+skyCtx.fillStyle=skyGrad; skyCtx.fillRect(0,0,2,256);
+const skyTexture=new THREE.CanvasTexture(skyCanvas); skyTexture.colorSpace=THREE.SRGBColorSpace;
+scene.background=skyTexture;
+scene.fog = new THREE.FogExp2('#e2cba7', isMobile ? 0.00043 : 0.00029);
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 1100);
 camera.position.set(145, 105, 180);
 const renderer = new THREE.WebGLRenderer({ antialias: !isMobile, powerPreference: 'high-performance' });
@@ -58,8 +63,8 @@ function makeTexture(kind, base) {
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(isMobile ? 2 : 8, renderer.capabilities.getMaxAnisotropy());
   return t;
 }
-const grassTex = makeTexture('grass', '#dce8c5');
-const rockTex = makeTexture('rock', '#b5b1a0');
+const grassTex = makeTexture('grass', '#647c3e');
+const rockTex = makeTexture('rock', '#938875');
 terrainMat.map = grassTex; terrainMat.bumpMap = isMobile ? null : grassTex; terrainMat.bumpScale = .16;
 terrainMat.color.set('#ffffff'); grassTex.repeat.set(13,13);
 
@@ -129,6 +134,12 @@ function heightAt(x, z) {
       h = THREE.MathUtils.lerp(h, gentle, influence*.88);
     }
   }
+  const pondD=Math.hypot((x-5)/1.12,(z+28)/.88);
+  const basin=1-THREE.MathUtils.smoothstep(pondD,19,33);
+  h=THREE.MathUtils.lerp(h,erodedHeightAt(5,-28)-3.4+Math.pow(pondD/33,2)*2.4,basin);
+  const valleyD=Math.hypot(x/92,(z-12)/86);
+  const valleyMask=1-THREE.MathUtils.smoothstep(valleyD,.62,1.18);
+  h=THREE.MathUtils.lerp(h,9+noise(x*.028,z*.028)*.48,valleyMask*.72);
   return h;
 }
 function terrain() {
@@ -137,13 +148,20 @@ function terrain() {
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
   const colors = [];
-  const low = new THREE.Color('#83b85c'), mid = new THREE.Color('#a5bd68'), high = new THREE.Color('#a5a18b'), cliff = new THREE.Color('#c4bba3');
+  const low = new THREE.Color('#496b32'), mid = new THREE.Color('#78904a'), high = new THREE.Color('#7c8064'), cliff = new THREE.Color('#aaa18a');
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i), y = heightAt(x, z);
     pos.setY(i, y);
     const slopeNoise = Math.abs(noise(x * .06, z * .06));
-    const col = y > 65 ? high.clone().lerp(cliff, THREE.MathUtils.clamp((y - 65) / 42 + slopeNoise * .16, 0, .7)) :
-      low.clone().lerp(mid, THREE.MathUtils.clamp(y / 62 + slopeNoise * .12, 0, 1));
+    const slope = Math.abs(heightAt(x+1.5,z)-heightAt(x-1.5,z)) + Math.abs(heightAt(x,z+1.5)-heightAt(x,z-1.5));
+    const rockMask = THREE.MathUtils.smoothstep(slope + Math.abs(noise(x*.11,z*.11))*1.8, 3.2, 9.5);
+    const elevationMask = THREE.MathUtils.smoothstep(y + noise(x*.035,z*.035)*8, 72, 118);
+    const grassTone = low.clone().lerp(mid, THREE.MathUtils.clamp(.28 + noise(x*.045,z*.045)*.26 + y/190, .08, .72));
+    const dryPatch = THREE.MathUtils.smoothstep(noise(x*.07+31,z*.07-12), .12, .62);
+    grassTone.lerp(new THREE.Color('#9b8950'), dryPatch*.28);
+    grassTone.lerp(new THREE.Color('#a45f36'), Math.max(0,noise(x*.018-18,z*.018+42)-.38)*.20);
+    const rockTone = high.clone().lerp(cliff, .25 + Math.abs(noise(x*.055,z*.055))*.35);
+    const col = grassTone.lerp(rockTone, Math.max(rockMask,elevationMask*.5));
     colors.push(col.r, col.g, col.b);
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
