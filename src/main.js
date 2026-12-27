@@ -153,7 +153,7 @@ terrain();
 function seededRandom(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 const rnd = seededRandom(20261227);
 const dummy = new THREE.Object3D();
-let leafWindUniform = null;
+const leafWindUniforms = [];
 const treeCount = isMobile ? 1150 : 2450;
 const forestClusters = [[-190,-145],[-95,-195],[45,-190],[178,-125],[-205,5],[205,65],[-145,185],[30,190],[175,190],[-70,-70],[95,40],[-25,120]];
 const broadPositions = [], palmPositions = [], bambooPositions = [];
@@ -184,10 +184,10 @@ function addInstancedForest(list, type) {
   const leafGeo = new THREE.IcosahedronGeometry(1,2);
   const leafMat = mat(type==='bamboo'?'#426b3e':'#3f7544',.96);
   leafMat.onBeforeCompile = shader => {
-    shader.uniforms.uWindTime = { value: 0 }; leafWindUniform = shader.uniforms.uWindTime;
+    shader.uniforms.uWindTime = { value: 0 }; leafWindUniforms.push(shader.uniforms.uWindTime);
     shader.vertexShader = 'uniform float uWindTime;\n' + shader.vertexShader;
     shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nfloat windWave=sin(uWindTime*1.35+position.x*.42+position.z*.31);\nfloat windWeight=smoothstep(0.0,2.0,position.y);\ntransformed.x+=windWave*.13*windWeight;\ntransformed.z+=cos(uWindTime*1.1+position.z*.35)*.09*windWeight;');
+      '#include <begin_vertex>\nfloat windWave=sin(uWindTime*1.35+position.x*.42+position.z*.31);\nfloat windWeight=max(0.0,position.y+0.15);\ntransformed.x+=windWave*.13*windWeight;\ntransformed.z+=cos(uWindTime*1.1+position.z*.35)*.09*windWeight;');
   };
   leafMat.customProgramCacheKey = () => 'deadwood-foliage-wind-v1';
   const leaves = new THREE.InstancedMesh(leafGeo,leafMat,
@@ -320,7 +320,7 @@ function animate() {
     updateCamera();
   }
   beamMaterial.uniforms.time.value = clock.elapsedTime;
-  if (leafWindUniform) leafWindUniform.value = clock.elapsedTime;
+  for (const windUniform of leafWindUniforms) windUniform.value = clock.elapsedTime;
   composer.render();
 }
 animate();
