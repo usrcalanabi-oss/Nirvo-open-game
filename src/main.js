@@ -267,13 +267,34 @@ addInstancedForest(palmPositions, 'palm');
 addInstancedForest(bambooPositions, 'bamboo');
 
 // A small natural highland pool provides the planar reflection surface; there is no dam or reservoir.
-const pool = new Reflector(new THREE.CircleGeometry(23, 64), {
+const pondY=heightAt(5,-28)+2.15;
+const pool = new Reflector(new THREE.CircleGeometry(22, 64), {
   clipBias: .003, textureWidth: isMobile ? 512 : 1024, textureHeight: isMobile ? 512 : 1024,
   color: 0x8aa7a2, recursion: 0
 });
-pool.rotation.x = -Math.PI / 2; pool.position.set(5, heightAt(5, -28) + .12, -28); pool.scale.set(1.35, .82, 1); world.add(pool);
-const poolBed = new THREE.Mesh(new THREE.CircleGeometry(24, 64), mat('#344d43', .22, .08));
-poolBed.rotation.x = -Math.PI / 2; poolBed.position.set(5, pool.position.y - .7, -28); poolBed.scale.set(1.35,.82,1); world.add(poolBed);
+pool.rotation.x = -Math.PI / 2; pool.position.set(5, pondY, -28); pool.scale.set(1.18, .78, 1); world.add(pool);
+const poolBed = new THREE.Mesh(new THREE.CircleGeometry(25, 64), mat('#75664a', .94));
+poolBed.rotation.x = -Math.PI / 2; poolBed.position.set(5, pondY-2.2, -28); poolBed.scale.set(1.18,.78,1); world.add(poolBed);
+const shore = new THREE.Mesh(new THREE.RingGeometry(22,31,96),mat('#9a7049',.98));
+shore.rotation.x=-Math.PI/2; shore.position.set(5,pondY-.14,-28); shore.scale.set(1.18,.78,1); world.add(shore);
+const pebbleGeo=new THREE.DodecahedronGeometry(1,0), pebbleMat=mat('#8d8772',.98);
+const pebbles=new THREE.InstancedMesh(pebbleGeo,pebbleMat,54);
+for(let i=0;i<54;i++){const a=i/54*Math.PI*2,r=24+rnd()*7,x=5+Math.cos(a)*r*1.18,z=-28+Math.sin(a)*r*.78;dummy.position.set(x,heightAt(x,z)+.28,z);const sc=.25+rnd()*.6;dummy.scale.set(sc*.9,sc*.45,sc);dummy.rotation.set(rnd(),rnd()*6,rnd());dummy.updateMatrix();pebbles.setMatrixAt(i,dummy.matrix);}world.add(pebbles);
+const reedGeo=new THREE.CylinderGeometry(.035,.055,1.8,5), reedMat=mat('#657b3c',.95);
+const reeds=new THREE.InstancedMesh(reedGeo,reedMat,48);
+for(let i=0;i<48;i++){const a=i/48*Math.PI*2,r=27+rnd()*2,x=5+Math.cos(a)*r*1.18,z=-28+Math.sin(a)*r*.78;dummy.position.set(x,heightAt(x,z)+.7,z);dummy.rotation.set(.04,rnd()*6,(rnd()-.5)*.25);dummy.scale.set(1,.65+rnd()*.8,1);dummy.updateMatrix();reeds.setMatrixAt(i,dummy.matrix);}world.add(reeds);
+
+// Winding laterite paths and a shallow stream entering the pond.
+function ribbon(points,width,material,lift=.1){
+ const curve=new THREE.CatmullRomCurve3(points.map(([x,z])=>new THREE.Vector3(x,heightAt(x,z)+lift,z)));
+ const geo=new THREE.TubeGeometry(curve,Math.max(48,points.length*12),width,5,false);
+ const mesh=new THREE.Mesh(geo,material);mesh.receiveShadow=true;world.add(mesh);return mesh;
+}
+const laterite=mat('#a85f37',.98);
+ribbon([[-205,78],[-154,52],[-118,36],[-83,18],[-45,5],[-8,-4],[34,-12],[78,-34],[124,-57]],1.25,laterite,.14);
+ribbon([[-132,-145],[-108,-112],[-91,-78],[-66,-48],[-39,-31],[-18,-27]],.95,laterite,.12);
+const streamMat=new THREE.MeshStandardMaterial({color:'#78b8bd',roughness:.18,metalness:.04,transparent:true,opacity:.88});
+ribbon([[-84,-104],[-66,-81],[-54,-62],[-35,-49],[-22,-39],[-8,-31],[5,-28]],.85,streamMat,.24);
 
 // Soft, stylised volumetric shafts between canopy gaps and the valley floor.
 const shafts = new THREE.Group(); world.add(shafts);
