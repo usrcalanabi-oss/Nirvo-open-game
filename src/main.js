@@ -11,7 +11,7 @@ const isMobile = matchMedia('(pointer:coarse)').matches || innerWidth < 760;
 const app = document.querySelector('#app');
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#a9bba8');
-scene.fog = new THREE.FogExp2('#a9bba8', isMobile ? 0.00105 : 0.00072);
+scene.fog = new THREE.FogExp2('#c2b99f', isMobile ? 0.00082 : 0.00058);
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 1100);
 camera.position.set(145, 105, 180);
 const renderer = new THREE.WebGLRenderer({ antialias: !isMobile, powerPreference: 'high-performance' });
@@ -24,9 +24,9 @@ renderer.shadowMap.enabled = !isMobile;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 app.prepend(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xdcefe5, 0x40583d, 1.85));
-const sun = new THREE.DirectionalLight(0xffe5c2, 3.1);
-sun.position.set(-150, 230, 80);
+scene.add(new THREE.HemisphereLight(0xffe7c7, 0x354a36, 1.65));
+const sun = new THREE.DirectionalLight(0xffc982, 3.25);
+sun.position.set(-190, 118, 145);
 sun.castShadow = !isMobile;
 sun.shadow.mapSize.set(isMobile ? 768 : 2048, isMobile ? 768 : 2048);
 sun.shadow.camera.left = -300; sun.shadow.camera.right = 300;
@@ -85,19 +85,41 @@ function rawHeightAt(x, z) {
   h -= 16 * Math.exp(-Math.pow((z + 5) / 55, 2)) * Math.exp(-Math.pow(x / 135, 2));
   return Math.max(1, h);
 }
+// Lightweight hydraulic erosion: downhill water flow transports sediment and softens sharp slopes.
+const ERODE_N=161, ERODE_MIN=-260, ERODE_SIZE=520;
+const erodedHeights=new Float32Array(ERODE_N*ERODE_N);
+for(let z=0;z<ERODE_N;z++) for(let x=0;x<ERODE_N;x++) erodedHeights[z*ERODE_N+x]=rawHeightAt(ERODE_MIN+x*ERODE_SIZE/(ERODE_N-1),ERODE_MIN+z*ERODE_SIZE/(ERODE_N-1));
+const water=new Float32Array(erodedHeights.length);
+for(let iteration=0;iteration<9;iteration++){
+ const delta=new Float32Array(erodedHeights.length);
+ for(let z=1;z<ERODE_N-1;z++) for(let x=1;x<ERODE_N-1;x++){
+  const i=z*ERODE_N+x,h=erodedHeights[i]; water[i]+=.018;
+  const ns=[i-1,i+1,i-ERODE_N,i+ERODE_N],flows=[]; let total=0;
+  for(const ni of ns){const flow=Math.max(0,h-erodedHeights[ni])*.035;flows.push(flow);total+=flow;}
+  if(total>0){const moved=Math.min(water[i]*.24,total);for(let k=0;k<4;k++)if(flows[k]>0)delta[ns[k]]+=moved*flows[k]/total*.018;const cut=Math.min(.035,moved*.035);delta[i]-=cut;water[i]-=moved;}
+  water[i]*=.91;
+ }
+ for(let i=0;i<erodedHeights.length;i++)erodedHeights[i]+=delta[i];
+}
+function erodedHeightAt(x,z){
+ const gx=THREE.MathUtils.clamp((x-ERODE_MIN)/ERODE_SIZE*(ERODE_N-1),0,ERODE_N-1.001),gz=THREE.MathUtils.clamp((z-ERODE_MIN)/ERODE_SIZE*(ERODE_N-1),0,ERODE_N-1.001);
+ const ix=Math.floor(gx),iz=Math.floor(gz),fx=gx-ix,fz=gz-iz;
+ const a=erodedHeights[iz*ERODE_N+ix],b=erodedHeights[iz*ERODE_N+ix+1],c=erodedHeights[(iz+1)*ERODE_N+ix],d=erodedHeights[(iz+1)*ERODE_N+ix+1];
+ return THREE.MathUtils.lerp(THREE.MathUtils.lerp(a,b,fx),THREE.MathUtils.lerp(c,d,fx),fz);
+}
 // Natural survivor pockets: broad, gently rolling benches blended into the hillsides.
 const clearings = [
   [-118,-82,24,19],[-42,-112,20,17],[92,-72,27,20],
   [138,28,25,18],[-154,92,23,18],[-42,148,28,21],[78,158,22,18]
 ];
 function heightAt(x, z) {
-  const raw = rawHeightAt(x,z);
+  const raw = erodedHeightAt(x,z);
   let h = raw;
   for (const [cx,cz,rx,rz] of clearings) {
     const d = ((x-cx)/rx)**2 + ((z-cz)/rz)**2;
     const influence = 1 - THREE.MathUtils.smoothstep(d, .28, 1.18);
     if (influence > 0) {
-      const level = rawHeightAt(cx,cz);
+      const level = erodedHeightAt(cx,cz);
       const gentle = level + noise(x*.035,z*.035)*1.15;
       h = THREE.MathUtils.lerp(h, gentle, influence*.88);
     }
@@ -131,6 +153,7 @@ terrain();
 function seededRandom(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 const rnd = seededRandom(20261227);
 const dummy = new THREE.Object3D();
+let leafWindUniform = null;
 const treeCount = isMobile ? 1150 : 2450;
 const forestClusters = [[-190,-145],[-95,-195],[45,-190],[178,-125],[-205,5],[205,65],[-145,185],[30,190],[175,190],[-70,-70],[95,40],[-25,120]];
 const broadPositions = [], palmPositions = [], bambooPositions = [];
@@ -160,6 +183,13 @@ function addInstancedForest(list, type) {
   const branches = new THREE.InstancedMesh(branchGeo,branchMat,type==='broadleaf'?list.length*4:1);
   const leafGeo = new THREE.IcosahedronGeometry(1,2);
   const leafMat = mat(type==='bamboo'?'#426b3e':'#3f7544',.96);
+  leafMat.onBeforeCompile = shader => {
+    shader.uniforms.uWindTime = { value: 0 }; leafWindUniform = shader.uniforms.uWindTime;
+    shader.vertexShader = 'uniform float uWindTime;\n' + shader.vertexShader;
+    shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nfloat windWave=sin(uWindTime*1.35+position.x*.42+position.z*.31);\nfloat windWeight=smoothstep(0.0,2.0,position.y);\ntransformed.x+=windWave*.13*windWeight;\ntransformed.z+=cos(uWindTime*1.1+position.z*.35)*.09*windWeight;');
+  };
+  leafMat.customProgramCacheKey = () => 'deadwood-foliage-wind-v1';
   const leaves = new THREE.InstancedMesh(leafGeo,leafMat,
     type==='broadleaf'?list.length*7:type==='palm'?list.length*8:list.length*8);
   trunks.castShadow=branches.castShadow=leaves.castShadow=!isMobile;
@@ -230,7 +260,7 @@ const beamMaterial = new THREE.ShaderMaterial({
   vertexShader: 'varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
   fragmentShader: 'varying vec2 vUv; uniform vec3 color; uniform float time; void main(){float edge=smoothstep(0.0,.22,vUv.x)*smoothstep(1.0,.78,vUv.x);float fade=smoothstep(0.0,.16,vUv.y)*(1.0-smoothstep(.72,1.0,vUv.y));float pulse=.82+.18*sin(time+vUv.y*4.0);gl_FragColor=vec4(color,edge*fade*.12*pulse);}'
 });
-for (let i=0;i<0;i++) {
+for (let i=0;i<(isMobile?3:6);i++) {
   const x=-100+i*21, z=-70+(i%3)*37, top=heightAt(x,z)+32;
   const beam=new THREE.Mesh(new THREE.CylinderGeometry(1.3,8,38,12,1,true),beamMaterial);
   beam.position.set(x,top-19,z); beam.rotation.z=(i%2?-.18:.2); shafts.add(beam);
@@ -290,6 +320,7 @@ function animate() {
     updateCamera();
   }
   beamMaterial.uniforms.time.value = clock.elapsedTime;
+  if (leafWindUniform) leafWindUniform.value = clock.elapsedTime;
   composer.render();
 }
 animate();
