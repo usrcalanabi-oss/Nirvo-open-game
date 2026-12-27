@@ -289,9 +289,12 @@ document.querySelector('#viewGround')?.addEventListener('click',()=>{cameraMode=
 document.querySelector('#viewTop')?.addEventListener('click',()=>{cameraMode='top';updateCamera();});
 document.querySelector('#viewOrbit')?.addEventListener('click',()=>{cameraMode='overview';pitch=.34;distance=190;updateCamera();});
 const clock = new THREE.Clock();
+let fpsFrames=0,fpsElapsed=0;
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), .04);
+  fpsFrames++; fpsElapsed+=dt;
+  if(fpsElapsed>=.5){const el=document.querySelector('#fps');if(el)el.textContent='FPS '+Math.round(fpsFrames/fpsElapsed);fpsFrames=0;fpsElapsed=0;}
   if (started) {
     const step = 8 * dt;
     if (keys.w || keys.arrowup || keys.up) target.z -= step;
