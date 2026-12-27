@@ -129,8 +129,7 @@ addFlatWater(-1,(x,z)=>z>coastZ(x)||distTo(x,z,riverPts)<9,0x267e91);
 }
 // Single planar reflection for the reservoir; the sea and river remain lightweight.
 {
- const shape=new THREE.Shape();shape.absellipse(53,27,24,14,0,Math.PI*2,false,0);
- const waterGeo=new THREE.ShapeGeometry(shape,64);waterGeo.rotateX(-Math.PI/2);waterGeo.translate(0,7,0);
+ const waterGeo=new THREE.CircleGeometry(1,96);waterGeo.scale(24,14,1);waterGeo.rotateX(-Math.PI/2);waterGeo.translate(53,7,-27);
  const reflector=new Reflector(waterGeo,{clipBias:.002,textureWidth:Math.min(512,renderer.capabilities.maxTextureSize),textureHeight:Math.min(512,renderer.capabilities.maxTextureSize),color:0x8fb9b1});
  reflector.position.set(0,0,0);reflector.material.roughness=.22;reflector.material.metalness=.08;scene.add(reflector);
 }
