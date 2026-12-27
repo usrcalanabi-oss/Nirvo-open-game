@@ -25,14 +25,14 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, isMobile ? 1 : 1.35));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.48;
+renderer.toneMappingExposure = 1.78;
 renderer.shadowMap.enabled = !isMobile;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 app.prepend(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xe5f1df, 0x75815a, 2.85));
-const sun = new THREE.DirectionalLight(0xffd49a, 2.45);
-sun.position.set(-190, 118, 145);
+scene.add(new THREE.HemisphereLight(0xf0f7e8, 0x87936a, 3.65));
+const sun = new THREE.DirectionalLight(0xffe0ad, 3.25);
+sun.position.set(-42, 72, 38);
 sun.castShadow = !isMobile;
 sun.shadow.mapSize.set(isMobile ? 768 : 2048, isMobile ? 768 : 2048);
 sun.shadow.camera.left = -300; sun.shadow.camera.right = 300;
@@ -236,14 +236,18 @@ function makeAlphaTexture(type){
 }
 function scatterGrassClumps(count,seed){
  const texture=makeAlphaTexture('grass'),geo=new THREE.PlaneGeometry(1,1);
- const material=new THREE.MeshStandardMaterial({map:texture,color:'#78934d',transparent:false,alphaTest:.5,side:THREE.DoubleSide,roughness:1,depthWrite:true});
- const mesh=new THREE.InstancedMesh(geo,material,count*3),rand=seededRandom(seed),obj=new THREE.Object3D();let placed=0;
- for(let i=0;i<count*2&&placed<count;i++){
-  const near=rand()<.72;const x=near?((rand()+rand()-1)*15):((rand()-.5)*57),z=near?12+((rand()+rand()-1)*15):((rand()-.5)*57);if(trailDistanceAt(x,z)<1.9)continue;
-  const y=sampleHeight(x,z),height=.25+rand()*.25,width=.12+rand()*.10,blades=2+Math.floor(rand()*2),angle=rand()*Math.PI*2;
-  for(let b=0;b<blades;b++){obj.position.set(x,y+height*.5,z);obj.rotation.set(0,angle+b*Math.PI/blades,0);obj.scale.set(width*(.8+rand()*.55),height*(.8+rand()*.35),1);obj.updateMatrix();mesh.setMatrixAt(placed++,obj.matrix);}
+ const material=new THREE.MeshStandardMaterial({map:texture,color:'#83a84f',transparent:false,alphaTest:.5,side:THREE.DoubleSide,roughness:1,depthWrite:true});
+ const mesh=new THREE.InstancedMesh(geo,material,count*3),rand=seededRandom(seed),obj=new THREE.Object3D();let clumps=0;
+ for(let i=0;i<count*4&&clumps<count;i++){
+  const near=rand()<.86;let x,z;
+  if(near){const a=rand()*Math.PI*2,r=Math.sqrt(rand())*15;x=Math.cos(a)*r;z=12+Math.sin(a)*r;}
+  else{x=(rand()-.5)*57;z=(rand()-.5)*57;}
+  if(trailDistanceAt(x,z)<2.05)continue;
+  const y=sampleHeight(x,z),height=.4+rand()*.3,width=.18+rand()*.14,angle=rand()*Math.PI*2;
+  for(let b=0;b<3;b++){obj.position.set(x,y+height*.5,z);obj.rotation.set(0,angle+b*Math.PI/3,0);obj.scale.set(width*(.85+rand()*.35),height*(.85+rand()*.25),1);obj.updateMatrix();mesh.setMatrixAt(clumps*3+b,obj.matrix);}
+  clumps++;
  }
- mesh.count=placed;mesh.instanceMatrix.needsUpdate=true;world.add(mesh);
+ mesh.count=clumps*3;mesh.instanceMatrix.needsUpdate=true;world.add(mesh);
 }
 function scatterCards(texture,count,width,height,seed){
  const geo=new THREE.PlaneGeometry(1,1),material=new THREE.MeshStandardMaterial({map:texture,transparent:true,alphaTest:.28,side:THREE.DoubleSide,roughness:1});
@@ -263,27 +267,70 @@ scatterPebbles(isMobile?360:620);
 
 function seededRandom(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 const rnd = seededRandom(20261227);
-const dummy = new THREE.Object3D();
 const leafWindUniforms = [];
-const treeCount = 0; // Stage A: terrain and geology sample only.
-const forestClusters = [[-190,-145],[-95,-195],[45,-190],[178,-125],[-205,5],[205,65],[-145,185],[30,190],[175,190],[-70,-70],[95,40],[-25,120]];
-const broadPositions = [], palmPositions = [], bambooPositions = [];
-for (let i = 0; i < treeCount; i++) {
-  const center = forestClusters[Math.floor(rnd() * forestClusters.length)];
-  const x = THREE.MathUtils.clamp(center[0] + ((rnd()+rnd()+rnd())-1.5)*52,-245,245);
-  const z = THREE.MathUtils.clamp(center[1] + ((rnd()+rnd()+rnd())-1.5)*52,-245,245);
-  if (Math.hypot(x - 5, z + 28) < 31) continue;
-  const y = heightAt(x, z);
-  const slope = Math.abs(heightAt(x + 2, z) - heightAt(x - 2, z)) + Math.abs(heightAt(x, z + 2) - heightAt(x, z - 2));
-  if (slope > 17 || y > 105) continue;
-  const r = rnd();
-  const item = { x, y, z, scale: .72 + rnd() * .62, rotation: rnd() * Math.PI * 2 };
-  if (r < .13 && y < 38) palmPositions.push(item);
-  else if (r < .27) bambooPositions.push(item);
-  else broadPositions.push(item);
+const treeLeafCanvas=document.createElement('canvas');treeLeafCanvas.width=treeLeafCanvas.height=128;
+const tlc=treeLeafCanvas.getContext('2d');
+for(let i=0;i<46;i++){const x=8+(i*37)%112,y=8+(i*61)%112;tlc.save();tlc.translate(x,y);tlc.rotate((i%9)*.39);tlc.fillStyle=['#315d2d','#47783a','#638b43','#789b4c','#3d6b32'][i%5];tlc.beginPath();tlc.ellipse(0,0,4+(i%4)*1.8,2.4+(i%3),0,0,Math.PI*2);tlc.fill();tlc.restore();}
+const leafTexture=new THREE.CanvasTexture(treeLeafCanvas);leafTexture.colorSpace=THREE.SRGBColorSpace;leafTexture.needsUpdate=true;
+const leafMaterial=new THREE.MeshStandardMaterial({map:leafTexture,transparent:true,alphaTest:.28,side:THREE.DoubleSide,roughness:.9,color:'#b3c98a',emissive:'#20351a',emissiveIntensity:.12});
+leafMaterial.onBeforeCompile=(shader)=>{shader.uniforms.uWindTime={value:0};leafWindUniforms.push(shader.uniforms.uWindTime);shader.vertexShader='uniform float uWindTime;\n'+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.x += sin(uWindTime*1.15 + instanceMatrix[3][0]*0.07 + position.y*2.0)*0.045*position.y;');};
+const barkMaterial= new THREE.MeshStandardMaterial({color:'#59432f',roughness:1});
+const rootMaterial=new THREE.MeshStandardMaterial({color:'#665039',roughness:1});
+const segmentGeo=new THREE.CylinderGeometry(.72,1,1,6,1);
+const trunkBatch=new THREE.InstancedMesh(segmentGeo,barkMaterial,1800);
+const rootBatch=new THREE.InstancedMesh(segmentGeo,rootMaterial,900);
+const leafGeo=new THREE.PlaneGeometry(1,1);
+const leafBatch=new THREE.InstancedMesh(leafGeo,leafMaterial,5200);
+const leafObj=new THREE.Object3D(),segObj=new THREE.Object3D();
+let trunkN=0,rootN=0,leafN=0;
+function addSegment(batch,a,b,r1,r2){const d=new THREE.Vector3().subVectors(b,a),len=d.length();if(len<.05)return;segObj.position.copy(a).add(b).multiplyScalar(.5);segObj.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());segObj.scale.set(r1+r2,len,r1+r2);segObj.updateMatrix();batch.setMatrixAt(batch===rootBatch?rootN++:trunkN++,segObj.matrix);}
+function addLeafCluster(x,y,z,size,rotation){for(let k=0;k<3;k++){leafObj.position.set(x,y,z);leafObj.rotation.set((k===1?.18:0),rotation+k*Math.PI/3,k===2?-.12:0);leafObj.scale.set(size*(.9+(k%2)*.25),size*(.72+(k%3)*.12),1);leafObj.updateMatrix();if(leafN<5200)leafBatch.setMatrixAt(leafN++,leafObj.matrix);}}
+function branchTree(x,z,type,scale,rotation){
+ const ground=sampleHeight(x,z),height=(type==='coconut'?8.2:type==='areca'?6.4:type==='bamboo'?7.0: type==='jackfruit'?8.5:9.2)*scale;
+ const base=new THREE.Vector3(x,ground,z),top=new THREE.Vector3(x,ground+height,z);
+ const trunkR=(type==='bamboo'?.13:type==='areca'?.19:type==='coconut'?.28:.43)*scale;
+ const levels=type==='bamboo'?7:5;let previous=base.clone();
+ for(let j=1;j<=levels;j++){const p=base.clone().lerp(top,j/levels);p.x+=Math.sin(rotation+j*.5)*.09*scale;p.z+=Math.cos(rotation+j*.5)*.09*scale;addSegment(trunkBatch,previous,p,trunkR*(1-(j-1)/levels*.55),trunkR*(1-j/levels*.55));previous=p;}
+ // Visible surface roots radiate from the trunk base.
+ if(type!=='bamboo'&&type!=='areca'){for(let k=0;k<5;k++){const a=rotation+k*Math.PI*2/5,tip=new THREE.Vector3(x+Math.cos(a)*(.9+scale*.45),ground+.06,z+Math.sin(a)*(.9+scale*.45));addSegment(rootBatch,base.clone().add(new THREE.Vector3(0,.18,0)),tip,.11*scale,.025*scale);}}
+ if(type==='coconut'||type==='areca'){
+  for(let k=0;k<7;k++){const a=rotation+k*Math.PI*2/7,mid=new THREE.Vector3(x+Math.cos(a)*height*.22,ground+height*.91,z+Math.sin(a)*height*.22),tip=new THREE.Vector3(x+Math.cos(a)*height*.47,ground+height*.72,z+Math.sin(a)*height*.47);addSegment(trunkBatch,top.clone().add(new THREE.Vector3(0,-height*.08,0)),mid,.045*scale,.025*scale);addSegment(trunkBatch,mid,tip,.025*scale,.008*scale);addLeafCluster(mid.x,mid.y,mid.z,1.25*scale,a);}
+ } else if(type==='bamboo'){
+  for(let k=0;k<5;k++){const a=rotation+k*2.4;addLeafCluster(x+Math.cos(a)*.5,ground+height*(.55+(k%3)*.1),z+Math.sin(a)*.5,.7*scale,a);}
+ } else {
+  const branchCount=type==='jackfruit'?10:8;
+  for(let k=0;k<branchCount;k++){const level=.48+(k%4)*.12,a=rotation+k*Math.PI*2/branchCount,origin=new THREE.Vector3(x,ground+height*level,z),mid=new THREE.Vector3(x+Math.cos(a)*height*.23,ground+height*(level+.1),z+Math.sin(a)*height*.23),tip=new THREE.Vector3(x+Math.cos(a)*height*.34,ground+height*(level+.14),z+Math.sin(a)*height*.34);addSegment(trunkBatch,origin,mid,.12*scale,.065*scale);addSegment(trunkBatch,mid,tip,.065*scale,.025*scale);addLeafCluster(tip.x,tip.y,tip.z,1.45*scale,a);}
+  addLeafCluster(x,ground+height*.94,z,1.55*scale,rotation);
+ }
 }
-// Stage A intentionally excludes vegetation.
-// Stage A intentionally excludes water features.
+const types=['jackfruit','teak','coconut','areca','bamboo'];
+let trees=0;
+for(let iz=0;iz<15;iz++)for(let ix=0;ix<15;ix++){
+ const x=-28+ix*4+(rnd()-.5)*2.2,z=-28+iz*4+(rnd()-.5)*2.2;
+ const edge=Math.max(Math.abs(x),Math.abs(z));
+ if(edge<17.5||trailDistanceAt(x,z)<4.2||Math.hypot(x,z-12)<8)continue;
+ if(rnd()>.78)continue;
+ const type=types[Math.floor(rnd()*types.length)],sc=.78+rnd()*.42;
+ branchTree(x,z,type,sc,rnd()*Math.PI*2);trees++;
+}
+// Instanced undergrowth: broad leaf-card ferns and shrub clusters, all kept off the path.
+const underTex=makeAlphaTexture('leaves');
+const underMat=new THREE.MeshStandardMaterial({map:underTex,color:'#668b43',transparent:true,alphaTest:.22,side:THREE.DoubleSide,roughness:1});
+const fernGeo=new THREE.PlaneGeometry(1,1),fernBatch=new THREE.InstancedMesh(fernGeo,underMat,1800),fernObj=new THREE.Object3D();let fernN=0;
+for(let i=0;i<600;i++){const x=(rnd()-.5)*57,z=(rnd()-.5)*57;if(Math.max(Math.abs(x),Math.abs(z))<15||trailDistanceAt(x,z)<2.7)continue;const y=sampleHeight(x,z),h=.45+rnd()*.65;for(let k=0;k<3;k++){fernObj.position.set(x,y+h*.28,z);fernObj.rotation.set(-.18+(rnd()-.5)*.25,rnd()*Math.PI*2+k*Math.PI/3,-.25+(rnd()-.5)*.3);fernObj.scale.set(.35+rnd()*.35,h,1);fernObj.updateMatrix();if(fernN<1800)fernBatch.setMatrixAt(fernN++,fernObj.matrix);}}
+fernBatch.count=fernN;fernBatch.instanceMatrix.needsUpdate=true;world.add(fernBatch);
+// Banana plants: broad upright leaf cards in small edge-side groups.
+const bananaBatch=new THREE.InstancedMesh(fernGeo,underMat,420),bananaObj=new THREE.Object3D();let bananaN=0;
+for(let i=0;i<70;i++){const x=(rnd()-.5)*55,z=(rnd()-.5)*55;if(Math.max(Math.abs(x),Math.abs(z))<19||trailDistanceAt(x,z)<4)continue;const y=sampleHeight(x,z);for(let k=0;k<6;k++){bananaObj.position.set(x,y+.75,z);bananaObj.rotation.set((rnd()-.5)*.45,rnd()*Math.PI*2+k*Math.PI/3,(rnd()-.5)*.55);bananaObj.scale.set(.45+rnd()*.25,1.5+rnd()*.7,1);bananaObj.updateMatrix();if(bananaN<420)bananaBatch.setMatrixAt(bananaN++,bananaObj.matrix);}}
+bananaBatch.count=bananaN;bananaBatch.instanceMatrix.needsUpdate=true;world.add(bananaBatch);
+// Fallen logs and cut stumps, aligned to the uneven ground.
+const logGeo=new THREE.CylinderGeometry(.18,.24,1,7),logMat=new THREE.MeshStandardMaterial({color:'#59432e',roughness:1}),logBatch=new THREE.InstancedMesh(logGeo,logMat,42),logObj=new THREE.Object3D();
+for(let i=0;i<26;i++){const x=(rnd()-.5)*55,z=(rnd()-.5)*55;if(Math.max(Math.abs(x),Math.abs(z))<18||trailDistanceAt(x,z)<3)continue;const y=sampleHeight(x,z),a=rnd()*Math.PI*2,len=1.6+rnd()*2.4;logObj.position.set(x,y+.2,z);logObj.rotation.set(0,a,Math.PI/2+(rnd()-.5)*.12);logObj.scale.set(1,len,1);logObj.updateMatrix();logBatch.setMatrixAt(i,logObj.matrix);}
+logBatch.count=26;logBatch.instanceMatrix.needsUpdate=true;world.add(logBatch);
+const stumpGeo=new THREE.CylinderGeometry(.2,.28,.65,7),stumpMat=new THREE.MeshStandardMaterial({color:'#6a5138',roughness:1}),stumpBatch=new THREE.InstancedMesh(stumpGeo,stumpMat,18),stumpObj=new THREE.Object3D();
+for(let i=0;i<14;i++){const x=(rnd()-.5)*55,z=(rnd()-.5)*55;if(Math.max(Math.abs(x),Math.abs(z))<18||trailDistanceAt(x,z)<3)continue;stumpObj.position.set(x,sampleHeight(x,z)+.3,z);stumpObj.rotation.y=rnd()*6;stumpObj.scale.set(.8+rnd()*.5,.65+rnd()*.4,.8+rnd()*.5);stumpObj.updateMatrix();stumpBatch.setMatrixAt(i,stumpObj.matrix);}
+stumpBatch.count=14;stumpBatch.instanceMatrix.needsUpdate=true;world.add(stumpBatch);
+trunkBatch.count=trunkN;rootBatch.count=rootN;leafBatch.count=leafN;trunkBatch.instanceMatrix.needsUpdate=true;rootBatch.instanceMatrix.needsUpdate=true;leafBatch.instanceMatrix.needsUpdate=true;world.add(trunkBatch,rootBatch,leafBatch);
 // Soft, stylised volumetric shafts between canopy gaps and the valley floor.
 const shafts = new THREE.Group(); world.add(shafts);
 const beamMaterial = new THREE.ShaderMaterial({
