@@ -114,9 +114,12 @@ function seededRandom(seed) { let s = seed >>> 0; return () => { s = (s * 166452
 const rnd = seededRandom(20261227);
 const dummy = new THREE.Object3D();
 const treeCount = isMobile ? 1150 : 2450;
+const forestClusters = [[-190,-145],[-95,-195],[45,-190],[178,-125],[-205,5],[205,65],[-145,185],[30,190],[175,190],[-70,-70],[95,40],[-25,120]];
 const broadPositions = [], palmPositions = [], bambooPositions = [];
 for (let i = 0; i < treeCount; i++) {
-  const x = (rnd() - .5) * 490, z = (rnd() - .5) * 490;
+  const center = forestClusters[Math.floor(rnd() * forestClusters.length)];
+  const x = THREE.MathUtils.clamp(center[0] + ((rnd()+rnd()+rnd())-1.5)*52,-245,245);
+  const z = THREE.MathUtils.clamp(center[1] + ((rnd()+rnd()+rnd())-1.5)*52,-245,245);
   const y = heightAt(x, z);
   const slope = Math.abs(heightAt(x + 2, z) - heightAt(x - 2, z)) + Math.abs(heightAt(x, z + 2) - heightAt(x, z - 2));
   if (slope > 17 || y > 105) continue;
@@ -140,11 +143,11 @@ function addInstancedForest(list, type) {
   const crowns = new THREE.InstancedMesh(crownGeo, crownMat, type === 'bamboo' ? count * 3 : type === 'palm' ? count * 7 : count * 3);
   crowns.castShadow = !isMobile; crowns.receiveShadow = true;
   let ci = 0;
-  list.forEach((p) => {
+  list.forEach((p, instanceIndex) => {
     const s = p.scale;
     dummy.position.set(p.x, p.y + (type === 'palm' ? 3.3 : type === 'bamboo' ? 2.7 : 2.9) * s, p.z);
     dummy.rotation.set(0, p.rotation, type === 'palm' ? .035 : 0); dummy.scale.set(s,s,s); dummy.updateMatrix();
-    trunks.setMatrixAt(list.indexOf(p), dummy.matrix);
+    trunks.setMatrixAt(instanceIndex, dummy.matrix);
     const clusters = type === 'bamboo' ? 3 : type === 'palm' ? 7 : 3;
     for (let j=0;j<clusters;j++) {
       const a = p.rotation + j * Math.PI * 2 / clusters;
@@ -197,7 +200,7 @@ const gradePass = new ShaderPass({
   fragmentShader: 'uniform sampler2D tDiffuse;uniform float saturation;uniform float contrast;uniform float warmth;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);vec3 l=vec3(dot(c.rgb,vec3(.2126,.7152,.0722)));c.rgb=mix(l,c.rgb,saturation);c.rgb=(c.rgb-.5)*contrast+.5;c.rgb+=vec3(warmth,0.0,-warmth*.55);gl_FragColor=c;}'
 });
 composer.addPass(gradePass); composer.addPass(new OutputPass());
-if (isMobile) bloom.strength = .22;
+if (isMobile) bloom.strength = .18;
 
 let yaw = .72, pitch = .34, distance = 190, dragging = false, lastX = 0, lastY = 0;
 const target = new THREE.Vector3(0, 28, 0);
@@ -240,7 +243,7 @@ function animate() {
     updateCamera();
   }
   beamMaterial.uniforms.time.value = clock.elapsedTime;
-  if (isMobile) renderer.render(scene,camera); else composer.render();
+  composer.render();
 }
 animate();
 addEventListener('resize', () => {
