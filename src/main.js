@@ -323,15 +323,18 @@ const gradePass = new ShaderPass({
 composer.addPass(gradePass); composer.addPass(new OutputPass());
 if (isMobile) bloom.strength = .18;
 
-let yaw = .72, pitch = .34, distance = 190, dragging = false, lastX = 0, lastY = 0;
+let yaw = .72, pitch = .34, distance = 190, dragging = false, lastX = 0, lastY = 0, cameraMode='overview';
 const target = new THREE.Vector3(0, 28, 0);
 function updateCamera() {
+  if(cameraMode==='ground'){const gx=0,gz=46,gy=heightAt(gx,gz);camera.position.set(gx,gy+1.7,gz);camera.up.set(0,1,0);camera.lookAt(gx+Math.sin(yaw)*24,gy+1.45,gz-Math.cos(yaw)*24);return;}
+  if(cameraMode==='top'){camera.position.set(0,390,.01);camera.up.set(0,0,-1);camera.lookAt(0,0,0);return;}
+  camera.up.set(0,1,0);
   const cp = Math.cos(pitch);
   camera.position.set(target.x + Math.sin(yaw)*cp*distance, target.y + Math.sin(pitch)*distance, target.z + Math.cos(yaw)*cp*distance);
   camera.lookAt(target);
 }
 updateCamera();
-renderer.domElement.addEventListener('pointerdown', e => { dragging = true; lastX=e.clientX; lastY=e.clientY; renderer.domElement.setPointerCapture(e.pointerId); });
+renderer.domElement.addEventListener('pointerdown', e => { if(cameraMode!=='overview') return; dragging = true; lastX=e.clientX; lastY=e.clientY; renderer.domElement.setPointerCapture(e.pointerId); });
 renderer.domElement.addEventListener('pointerup', () => dragging = false);
 renderer.domElement.addEventListener('pointercancel', () => dragging = false);
 renderer.domElement.addEventListener('pointermove', e => {
@@ -339,7 +342,7 @@ renderer.domElement.addEventListener('pointermove', e => {
   yaw -= (e.clientX-lastX)*.004; pitch = THREE.MathUtils.clamp(pitch+(e.clientY-lastY)*.003, .08, 1.05);
   lastX=e.clientX; lastY=e.clientY; updateCamera();
 });
-addEventListener('wheel', e => { distance = THREE.MathUtils.clamp(distance + e.deltaY*.12, 70, 310); updateCamera(); }, { passive: true });
+addEventListener('wheel', e => { if(cameraMode==='overview') distance = THREE.MathUtils.clamp(distance + e.deltaY*.12, 70, 310); updateCamera(); }, { passive: true });
 const keys = {};
 addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
 addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
@@ -350,6 +353,9 @@ document.querySelector('#startGame').addEventListener('click', () => {
   document.querySelector('#loading').classList.add('hide');
 });
 document.querySelector('#loading').classList.add('hide');
+document.querySelector('#viewGround')?.addEventListener('click',()=>{cameraMode='ground';updateCamera();});
+document.querySelector('#viewTop')?.addEventListener('click',()=>{cameraMode='top';updateCamera();});
+document.querySelector('#viewOrbit')?.addEventListener('click',()=>{cameraMode='overview';pitch=.34;distance=190;updateCamera();});
 const clock = new THREE.Clock();
 function animate() {
   requestAnimationFrame(animate);
