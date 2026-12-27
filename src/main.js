@@ -324,12 +324,21 @@ const bananaBatch=new THREE.InstancedMesh(fernGeo,underMat,420),bananaObj=new TH
 for(let i=0;i<70;i++){const x=(rnd()-.5)*55,z=(rnd()-.5)*55;if(Math.max(Math.abs(x),Math.abs(z))<19||trailDistanceAt(x,z)<4)continue;const y=sampleHeight(x,z);for(let k=0;k<6;k++){bananaObj.position.set(x,y+.75,z);bananaObj.rotation.set((rnd()-.5)*.45,rnd()*Math.PI*2+k*Math.PI/3,(rnd()-.5)*.55);bananaObj.scale.set(.45+rnd()*.25,1.5+rnd()*.7,1);bananaObj.updateMatrix();if(bananaN<420)bananaBatch.setMatrixAt(bananaN++,bananaObj.matrix);}}
 bananaBatch.count=bananaN;bananaBatch.instanceMatrix.needsUpdate=true;world.add(bananaBatch);
 // Fallen logs and cut stumps, aligned to the uneven ground.
-const logGeo=new THREE.CylinderGeometry(.18,.24,1,7),logMat=new THREE.MeshStandardMaterial({color:'#59432e',roughness:1}),logBatch=new THREE.InstancedMesh(logGeo,logMat,42),logObj=new THREE.Object3D();
-for(let i=0;i<26;i++){const x=(rnd()-.5)*55,z=(rnd()-.5)*55;if(Math.max(Math.abs(x),Math.abs(z))<18||trailDistanceAt(x,z)<3)continue;const y=sampleHeight(x,z),a=rnd()*Math.PI*2,len=1.6+rnd()*2.4;logObj.position.set(x,y+.2,z);logObj.rotation.set(0,a,Math.PI/2+(rnd()-.5)*.12);logObj.scale.set(1,len,1);logObj.updateMatrix();logBatch.setMatrixAt(i,logObj.matrix);}
-logBatch.count=26;logBatch.instanceMatrix.needsUpdate=true;world.add(logBatch);
-const stumpGeo=new THREE.CylinderGeometry(.2,.28,.65,7),stumpMat=new THREE.MeshStandardMaterial({color:'#6a5138',roughness:1}),stumpBatch=new THREE.InstancedMesh(stumpGeo,stumpMat,18),stumpObj=new THREE.Object3D();
-for(let i=0;i<14;i++){const x=(rnd()-.5)*55,z=(rnd()-.5)*55;if(Math.max(Math.abs(x),Math.abs(z))<18||trailDistanceAt(x,z)<3)continue;stumpObj.position.set(x,sampleHeight(x,z)+.3,z);stumpObj.rotation.y=rnd()*6;stumpObj.scale.set(.8+rnd()*.5,.65+rnd()*.4,.8+rnd()*.5);stumpObj.updateMatrix();stumpBatch.setMatrixAt(i,stumpObj.matrix);}
-stumpBatch.count=14;stumpBatch.instanceMatrix.needsUpdate=true;world.add(stumpBatch);
+const logGeo=new THREE.CylinderGeometry(.18,.24,1,7),logMat=new THREE.MeshStandardMaterial({color:'#59432e',roughness:1}),logBatch=new THREE.InstancedMesh(logGeo,logMat,42),logObj=new THREE.Object3D();let logN=0;
+for(let i=0;i<52&&logN<26;i++){const x=(rnd()-.5)*55,z=(rnd()-.5)*55;if(Math.max(Math.abs(x),Math.abs(z))<18||trailDistanceAt(x,z)<3)continue;const y=sampleHeight(x,z),a=rnd()*Math.PI*2,len=1.6+rnd()*2.4;logObj.position.set(x,y+.2,z);logObj.rotation.set(0,a,Math.PI/2+(rnd()-.5)*.12);logObj.scale.set(1,len,1);logObj.updateMatrix();logBatch.setMatrixAt(logN++,logObj.matrix);}
+logBatch.count=logN;logBatch.instanceMatrix.needsUpdate=true;world.add(logBatch);
+const stumpGeo=new THREE.CylinderGeometry(.2,.28,.65,7),stumpMat=new THREE.MeshStandardMaterial({color:'#6a5138',roughness:1}),stumpBatch=new THREE.InstancedMesh(stumpGeo,stumpMat,18),stumpObj=new THREE.Object3D();let stumpN=0;
+for(let i=0;i<28&&stumpN<14;i++){const x=(rnd()-.5)*55,z=(rnd()-.5)*55;if(Math.max(Math.abs(x),Math.abs(z))<18||trailDistanceAt(x,z)<3)continue;stumpObj.position.set(x,sampleHeight(x,z)+.3,z);stumpObj.rotation.y=rnd()*6;stumpObj.scale.set(.8+rnd()*.5,.65+rnd()*.4,.8+rnd()*.5);stumpObj.updateMatrix();stumpBatch.setMatrixAt(stumpN++,stumpObj.matrix);}
+stumpBatch.count=stumpN;stumpBatch.instanceMatrix.needsUpdate=true;world.add(stumpBatch);
+
+// Low shrubs and hanging vines add layered edge growth without closing the play corridor.
+const shrubBatch=new THREE.InstancedMesh(fernGeo,underMat,900),shrubObj=new THREE.Object3D();let shrubN=0;
+for(let i=0;i<300;i++){const x=(rnd()-.5)*57,z=(rnd()-.5)*57;if(Math.max(Math.abs(x),Math.abs(z))<17||trailDistanceAt(x,z)<2.8)continue;const y=sampleHeight(x,z);for(let k=0;k<3;k++){shrubObj.position.set(x,y+.32,z);shrubObj.rotation.set((rnd()-.5)*.3,rnd()*Math.PI*2+k*Math.PI/3,(rnd()-.5)*.4);shrubObj.scale.set(.55+rnd()*.5,.5+rnd()*.45,1);shrubObj.updateMatrix();if(shrubN<900)shrubBatch.setMatrixAt(shrubN++,shrubObj.matrix);}}
+shrubBatch.count=shrubN;shrubBatch.instanceMatrix.needsUpdate=true;world.add(shrubBatch);
+const vineMat=new THREE.MeshStandardMaterial({color:'#527c3e',roughness:1}),vineGeo=new THREE.PlaneGeometry(.045,1),vineBatch=new THREE.InstancedMesh(vineGeo,vineMat,180),vineObj=new THREE.Object3D();let vineN=0;
+for(let i=0;i<60;i++){const x=(rnd()-.5)*55,z=(rnd()-.5)*55;if(Math.max(Math.abs(x),Math.abs(z))<18||trailDistanceAt(x,z)<3.2)continue;const y=sampleHeight(x,z)+3.2+rnd()*2;for(let k=0;k<3;k++){vineObj.position.set(x+(rnd()-.5)*1.5,y-rnd()*1.2,z+(rnd()-.5)*1.5);vineObj.rotation.set((rnd()-.5)*.25,rnd()*Math.PI*2,(rnd()-.5)*.2);vineObj.scale.set(1,1.2+rnd()*1.8,1);vineObj.updateMatrix();if(vineN<180)vineBatch.setMatrixAt(vineN++,vineObj.matrix);}}
+vineBatch.count=vineN;vineBatch.instanceMatrix.needsUpdate=true;world.add(vineBatch);
+
 trunkBatch.count=trunkN;rootBatch.count=rootN;leafBatch.count=leafN;trunkBatch.instanceMatrix.needsUpdate=true;rootBatch.instanceMatrix.needsUpdate=true;leafBatch.instanceMatrix.needsUpdate=true;world.add(trunkBatch,rootBatch,leafBatch);
 // Soft, stylised volumetric shafts between canopy gaps and the valley floor.
 const shafts = new THREE.Group(); world.add(shafts);
