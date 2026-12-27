@@ -10,8 +10,8 @@ import './style.css';
 const isMobile = matchMedia('(pointer:coarse)').matches || innerWidth < 760;
 const app = document.querySelector('#app');
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#a9bba8');
-scene.fog = new THREE.FogExp2('#c2b99f', isMobile ? 0.00082 : 0.00058);
+scene.background = new THREE.Color('#b9d6e5');
+scene.fog = new THREE.FogExp2('#d8c6a6', isMobile ? 0.00048 : 0.00034);
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 1100);
 camera.position.set(145, 105, 180);
 const renderer = new THREE.WebGLRenderer({ antialias: !isMobile, powerPreference: 'high-performance' });
@@ -19,13 +19,13 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, isMobile ? 1 : 1.35));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+renderer.toneMappingExposure = 1.32;
 renderer.shadowMap.enabled = !isMobile;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 app.prepend(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xffe7c7, 0x354a36, 1.65));
-const sun = new THREE.DirectionalLight(0xffc982, 3.25);
+scene.add(new THREE.HemisphereLight(0xdaf0ff, 0x65734d, 2.25));
+const sun = new THREE.DirectionalLight(0xffd49a, 2.45);
 sun.position.set(-190, 118, 145);
 sun.castShadow = !isMobile;
 sun.shadow.mapSize.set(isMobile ? 768 : 2048, isMobile ? 768 : 2048);
@@ -38,7 +38,7 @@ scene.add(sun);
 const world = new THREE.Group();
 scene.add(world);
 const mat = (color, roughness = .92, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
-const terrainMat = mat('#ffffff', .98);
+const terrainMat = mat('#ffffff', .96);
 function makeTexture(kind, base) {
   const c = document.createElement('canvas'); c.width = c.height = 512;
   const ctx = c.getContext('2d'); ctx.fillStyle = base; ctx.fillRect(0, 0, 512, 512);
@@ -58,10 +58,10 @@ function makeTexture(kind, base) {
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(isMobile ? 2 : 8, renderer.capabilities.getMaxAnisotropy());
   return t;
 }
-const grassTex = makeTexture('grass', '#667f4b');
-const rockTex = makeTexture('rock', '#6b7068');
+const grassTex = makeTexture('grass', '#dce8c5');
+const rockTex = makeTexture('rock', '#b5b1a0');
 terrainMat.map = grassTex; terrainMat.bumpMap = isMobile ? null : grassTex; terrainMat.bumpScale = .16;
-terrainMat.color.set('#d4ddc7'); grassTex.repeat.set(18,18);
+terrainMat.color.set('#ffffff'); grassTex.repeat.set(13,13);
 
 function hash(x, z) { const v = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return v - Math.floor(v); }
 function noise(x, z) {
@@ -82,7 +82,12 @@ function rawHeightAt(x, z) {
   }
   h += Math.exp(-Math.pow((z - .48*x + 42) / 24, 2)) * 35;
   h += Math.exp(-Math.pow((z + .62*x - 88) / 31, 2)) * 24;
-  h -= 16 * Math.exp(-Math.pow((z + 5) / 55, 2)) * Math.exp(-Math.pow(x / 135, 2));
+  // Broad, low-gradient central valley floor with a soft transition into surrounding foothills.
+h -= 23 * Math.exp(-Math.pow(x / 132, 4)) * Math.exp(-Math.pow((z - 12) / 118, 4));
+// Raised outer ridges frame the playable valley; peaks remain on the distant skyline.
+h += 13 * Math.exp(-Math.pow((Math.hypot(x,z)-218)/48,2));
+// Gentle undulation keeps the valley readable without becoming perfectly flat.
+h += noise(x*.018,z*.018)*1.7;
   return Math.max(1, h);
 }
 // Lightweight hydraulic erosion: downhill water flow transports sediment and softens sharp slopes.
@@ -132,20 +137,20 @@ function terrain() {
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
   const colors = [];
-  const low = new THREE.Color('#426b43'), mid = new THREE.Color('#71834b'), high = new THREE.Color('#77786c'), cliff = new THREE.Color('#a0a092');
+  const low = new THREE.Color('#83b85c'), mid = new THREE.Color('#a5bd68'), high = new THREE.Color('#a5a18b'), cliff = new THREE.Color('#c4bba3');
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i), y = heightAt(x, z);
     pos.setY(i, y);
     const slopeNoise = Math.abs(noise(x * .06, z * .06));
     const col = y > 65 ? high.clone().lerp(cliff, THREE.MathUtils.clamp((y - 65) / 42 + slopeNoise * .16, 0, .7)) :
-      low.clone().lerp(mid, THREE.MathUtils.clamp(y / 58 + slopeNoise * .18, 0, 1));
+      low.clone().lerp(mid, THREE.MathUtils.clamp(y / 62 + slopeNoise * .12, 0, 1));
     colors.push(col.r, col.g, col.b);
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geo.computeVertexNormals();
   terrainMat.vertexColors = true;
   const ground = new THREE.Mesh(geo, terrainMat); ground.receiveShadow = true; ground.castShadow = false; world.add(ground);
-  const under = new THREE.Mesh(new THREE.PlaneGeometry(900,900), mat('#243e30'));
+  const under = new THREE.Mesh(new THREE.PlaneGeometry(900,900), mat('#526a3c'));
   under.rotation.x = -Math.PI / 2; under.position.y = -2; world.add(under);
 }
 terrain();
@@ -260,7 +265,7 @@ const beamMaterial = new THREE.ShaderMaterial({
   vertexShader: 'varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
   fragmentShader: 'varying vec2 vUv; uniform vec3 color; uniform float time; void main(){float edge=smoothstep(0.0,.22,vUv.x)*smoothstep(1.0,.78,vUv.x);float fade=smoothstep(0.0,.16,vUv.y)*(1.0-smoothstep(.72,1.0,vUv.y));float pulse=.82+.18*sin(time+vUv.y*4.0);gl_FragColor=vec4(color,edge*fade*.12*pulse);}'
 });
-for (let i=0;i<(isMobile?3:6);i++) {
+for (let i=0;i<0;i++) {
   const x=-100+i*21, z=-70+(i%3)*37, top=heightAt(x,z)+32;
   const beam=new THREE.Mesh(new THREE.CylinderGeometry(1.3,8,38,12,1,true),beamMaterial);
   beam.position.set(x,top-19,z); beam.rotation.z=(i%2?-.18:.2); shafts.add(beam);
