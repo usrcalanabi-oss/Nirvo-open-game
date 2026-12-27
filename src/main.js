@@ -239,7 +239,7 @@ function scatterGrassClumps(count,seed){
  const material=new THREE.MeshStandardMaterial({map:texture,color:'#78934d',transparent:false,alphaTest:.5,side:THREE.DoubleSide,roughness:1,depthWrite:true});
  const mesh=new THREE.InstancedMesh(geo,material,count*3),rand=seededRandom(seed),obj=new THREE.Object3D();let placed=0;
  for(let i=0;i<count*2&&placed<count;i++){
-  const x=(rand()-.5)*57,z=(rand()-.5)*57;if(trailDistanceAt(x,z)<1.9)continue;
+  const near=rand()<.72;const x=near?((rand()+rand()-1)*15):((rand()-.5)*57),z=near?12+((rand()+rand()-1)*15):((rand()-.5)*57);if(trailDistanceAt(x,z)<1.9)continue;
   const y=sampleHeight(x,z),height=.25+rand()*.25,width=.12+rand()*.10,blades=2+Math.floor(rand()*2),angle=rand()*Math.PI*2;
   for(let b=0;b<blades;b++){obj.position.set(x,y+height*.5,z);obj.rotation.set(0,angle+b*Math.PI/blades,0);obj.scale.set(width*(.8+rand()*.55),height*(.8+rand()*.35),1);obj.updateMatrix();mesh.setMatrixAt(placed++,obj.matrix);}
  }
