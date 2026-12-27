@@ -16,7 +16,8 @@ skyGrad.addColorStop(0,'#79b7df'); skyGrad.addColorStop(.48,'#b8d7df'); skyGrad.
 skyCtx.fillStyle=skyGrad; skyCtx.fillRect(0,0,2,256);
 const skyTexture=new THREE.CanvasTexture(skyCanvas); skyTexture.colorSpace=THREE.SRGBColorSpace;
 scene.background=skyTexture;
-scene.fog = new THREE.FogExp2('#b6c6a0', isMobile ? 0.012 : 0.008);
+const terrainFog = new THREE.Fog('#b6c6a0', 58, 155);
+scene.fog = terrainFog; // Clear within 40 m; only the far perimeter fades.
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 1100);
 camera.position.set(0, 16, 29);
 const renderer = new THREE.WebGLRenderer({ antialias: !isMobile, powerPreference: 'high-performance' });
@@ -147,55 +148,99 @@ function sampleHeight(x,z){
   const hills=7.5*Math.exp(-Math.pow((edge-25)/7,2));
   const ridge=2.2*Math.sin(x*.22+z*.08)+1.5*Math.sin(z*.31-x*.12);
   const gullies=1.1*noise(x*.18,z*.18)+.45*noise(x*.55,z*.55);
-  return 1.2+hills+ridge*.38+gullies;
+  const edgeRise = 18 * THREE.MathUtils.smoothstep(edge, 25, 49);
+  return 1.2+hills+ridge*.38+gullies+edgeRise;
+}
+function trailDistanceAt(x,z){
+ const pts=[[-29,19],[-23,14],[-18,8],[-12,3],[-6,-1],[1,-5],[8,-9],[14,-14],[20,-20],[28,-25]];
+ let d=1e6;
+ for(let j=0;j<pts.length-1;j++){const [ax,az]=pts[j],[bx,bz]=pts[j+1],dx=bx-ax,dz=bz-az,t=THREE.MathUtils.clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz),0,1);d=Math.min(d,Math.hypot(x-(ax+t*dx),z-(az+t*dz)));}
+ return d;
 }
 function terrain() {
-  const segments=isMobile?104:160, size=60;
-  const geo=new THREE.PlaneGeometry(size,size,segments,segments); geo.rotateX(-Math.PI/2);
-  const pos=geo.attributes.position, colors=[];
-  const grass=new THREE.Color('#405b35'), green2=new THREE.Color('#63784a');
-  const lateriteColor=new THREE.Color('#89583f'), rockColor=new THREE.Color('#746e60');
-  for(let i=0;i<pos.count;i++){
-    const x=pos.getX(i),z=pos.getZ(i),y=sampleHeight(x,z); pos.setY(i,y);
-    const slope=Math.abs(sampleHeight(x+0.35,z)-sampleHeight(x-0.35,z))+Math.abs(sampleHeight(x,z+0.35)-sampleHeight(x,z-0.35));
-    const patch=THREE.MathUtils.smoothstep(noise(x*.09+8,z*.09-4),-.15,.62);
-    const trailPoints=[[-29,19],[-23,14],[-18,8],[-12,3],[-6,-1],[1,-5],[8,-9],[14,-14],[20,-20],[28,-25]];
-    let trailDistance=1e6;
-    for(let j=0;j<trailPoints.length-1;j++){
-      const [ax,az]=trailPoints[j],[bx,bz]=trailPoints[j+1],dx=bx-ax,dz=bz-az;
-      const t=THREE.MathUtils.clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz),0,1);
-      trailDistance=Math.min(trailDistance,Math.hypot(x-(ax+t*dx),z-(az+t*dz)));
-    }
-    const trailMask=1-THREE.MathUtils.smoothstep(trailDistance,.78,1.55);
-    const c=grass.clone().lerp(green2,THREE.MathUtils.clamp(.25+noise(x*.12,z*.12)*.22,0,.65));
-    c.lerp(lateriteColor,Math.max(patch*.13,trailMask*.82));
-    c.lerp(rockColor,THREE.MathUtils.smoothstep(slope,.7,2.2)*.78);
-    colors.push(c.r,c.g,c.b);
-  }
-  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3)); geo.computeVertexNormals();
-  const groundMat=new THREE.MeshStandardMaterial({color:'#ffffff',vertexColors:true,roughness:.96});
-  groundMat.map=grassTex; grassTex.repeat.set(3,3);
-  const ground=new THREE.Mesh(geo,groundMat);ground.receiveShadow=true;world.add(ground);
-  const base=new THREE.Mesh(new THREE.PlaneGeometry(64,64),mat('#3d4d32'));
-  base.rotation.x=-Math.PI/2;base.position.y=-.4;world.add(base);
+ const size=100,segments=isMobile?180:240,geo=new THREE.PlaneGeometry(size,size,segments,segments);geo.rotateX(-Math.PI/2);
+ const pos=geo.attributes.position,colors=[],grass=new THREE.Color('#405b35'),green2=new THREE.Color('#63784a'),laterite=new THREE.Color('#89583f'),rock=new THREE.Color('#746e60');
+ for(let i=0;i<pos.count;i++){
+  const x=pos.getX(i),z=pos.getZ(i),d=trailDistanceAt(x,z),trail=1-THREE.MathUtils.smoothstep(d,.72,1.45);
+  const y=sampleHeight(x,z)-.13*trail;pos.setY(i,y);
+  const slope=Math.abs(sampleHeight(x+.35,z)-sampleHeight(x-.35,z))+Math.abs(sampleHeight(x,z+.35)-sampleHeight(x,z-.35));
+  const patch=THREE.MathUtils.smoothstep(noise(x*.11+8,z*.11-4),-.35,.72);
+  const c=grass.clone().lerp(green2,THREE.MathUtils.clamp(.28+noise(x*.19,z*.19)*.24,0,.68));
+  c.lerp(laterite,Math.max(patch*.10,trail*.86));c.lerp(rock,THREE.MathUtils.smoothstep(slope,.7,2.2)*.58);
+  colors.push(c.r,c.g,c.b);
+ }
+ geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
+ const groundMat=new THREE.MeshStandardMaterial({color:'#ffffff',vertexColors:true,roughness:1});
+ groundMat.map=groundAlbedo;groundMat.normalMap=groundNormal;groundMat.normalScale.set(.32,.32);
+ const ground=new THREE.Mesh(geo,groundMat);ground.receiveShadow=true;world.add(ground);
+ const base=new THREE.Mesh(new THREE.PlaneGeometry(104,104),mat('#293b2b'));base.rotation.x=-Math.PI/2;base.position.y=-.65;world.add(base);
 }
 terrain();
 
 // Trail is painted directly into terrain vertex colours with a soft laterite edge.
-// Original displaced boulders with layered strata and moss flecks.
-const rockMaterial=new THREE.MeshStandardMaterial({color:'#817b6b',roughness:.98});
+// Procedural fractured stone: multi-scale displacement, smooth normals and a moss cap.
+const rockCanvas=document.createElement('canvas');rockCanvas.width=rockCanvas.height=512;
+const rctx=rockCanvas.getContext('2d');rctx.fillStyle='#77776c';rctx.fillRect(0,0,512,512);
+let rockSeed=881;const rockRand=()=>{rockSeed=(rockSeed*1664525+1013904223)>>>0;return rockSeed/4294967296;};
+for(let i=0;i<17000;i++){const v=rockRand();rctx.fillStyle=v>.5?'rgba(225,220,202,.10)':'rgba(24,29,25,.13)';rctx.beginPath();rctx.ellipse(rockRand()*512,rockRand()*512,1+rockRand()*9,.5+rockRand()*3,rockRand()*3,0,Math.PI*2);rctx.fill();}
+const rockMap=new THREE.CanvasTexture(rockCanvas);rockMap.colorSpace=THREE.SRGBColorSpace;rockMap.wrapS=rockMap.wrapT=THREE.RepeatWrapping;
+const rockNormal=makeNormalTexture(rockCanvas);
+const rockMaterial=new THREE.MeshStandardMaterial({map:rockMap,normalMap:rockNormal,normalScale:new THREE.Vector2(.65,.65),roughness:1,vertexColors:true});
 function addBoulder(x,z,scale,seed){
- const g=new THREE.IcosahedronGeometry(1,4),p=g.attributes.position;
+ const g=new THREE.IcosahedronGeometry(1,5),p=g.attributes.position,cols=[];
  for(let i=0;i<p.count;i++){
-  const v=new THREE.Vector3().fromBufferAttribute(p,i),n=noise(v.x*5+seed,v.z*5-seed);
-  const layer=Math.sin(v.y*17+seed)*.045;
-  v.multiplyScalar(1+n*.095+layer);p.setXYZ(i,v.x,v.y,v.z);
+  const v=new THREE.Vector3().fromBufferAttribute(p,i);
+  const n=noise(v.x*7+seed,v.z*7-seed)*.075+noise(v.x*17+seed*2,v.y*17)*.025;
+  const cracks=Math.sin((v.x*3.1+v.y*1.7+v.z*2.4+seed)*11)*.012;
+  v.multiplyScalar(1+n+cracks);p.setXYZ(i,v.x,v.y,v.z);
+  const moss=THREE.MathUtils.smoothstep(v.y+noise(v.x*8+seed,v.z*8)*.13,.48,.82);
+  const stone=new THREE.Color('#858477'),mossCol=new THREE.Color('#536b3c');stone.lerp(mossCol,moss*.78);cols.push(stone.r,stone.g,stone.b);
  }
- g.computeVertexNormals();
- const m=new THREE.Mesh(g,rockMaterial);m.position.set(x,sampleHeight(x,z)+scale*.36,z);
- m.scale.set(scale*1.25,scale*.72,scale);m.rotation.y=seed; m.castShadow=true;m.receiveShadow=true;world.add(m);
+ g.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));g.computeVertexNormals();
+ const sx=scale*(1.15+seed%3*.08),sy=scale*(.72+(seed%2)*.08),sz=scale*(.92+(seed%4)*.04);
+ const nx=(sampleHeight(x+.35,z)-sampleHeight(x-.35,z))/.7,nz=(sampleHeight(x,z+.35)-sampleHeight(x,z-.35))/.7;
+ const normal=new THREE.Vector3(-nx,1,-nz).normalize();
+ const m=new THREE.Mesh(g,rockMaterial);m.scale.set(sx,sy,sz);m.rotation.y=seed;
+ m.quaternion.premultiply(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),normal));
+ // Sink 25–35% of the rock's vertical extent into the sampled slope.
+ m.position.set(x,sampleHeight(x,z)-sy*(.25+((seed*17)%11)/100)+sy*.03,z);
+ m.castShadow=true;m.receiveShadow=true;world.add(m);
 }
-[[-24,-18,2.1],[-19,-22,1.25],[-10,24,2.5],[15,22,1.9],[24,8,1.6],[19,-2,1.2],[-27,2,1.5],[5,27,2.0]].forEach((v,i)=>addBoulder(v[0],v[1],v[2],i*1.7));
+[[-24,-18,2.1],[-21,-19,1.15],[-19,-22,1.25],[-10,24,2.5],[-7,25,1.1],[15,22,1.9],[17,23,1.05],[24,8,1.6],[26,9,.9],[19,-2,1.2],[-27,2,1.5],[5,27,2.0]].forEach((v,i)=>addBoulder(v[0],v[1],v[2],i*1.7+1));
+
+// High-frequency procedural albedo and normal maps; broad, non-repeating variation.
+function makeNormalTexture(source){
+ const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d'),im=x.createImageData(512,512);
+ for(let y=0;y<512;y++)for(let xx=0;xx<512;xx++){const i=(y*512+xx)*4,n=128+Math.sin(xx*.17+Math.sin(y*.09)*2)*13+Math.sin(y*.23+xx*.04)*8;im.data[i]=n;im.data[i+1]=128+Math.cos(y*.16+xx*.06)*12;im.data[i+2]=246;im.data[i+3]=255;}x.putImageData(im,0,0);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(5,5);return t;
+}
+function makeGroundTexture(){
+ const c=document.createElement('canvas');c.width=c.height=1024;const x=c.getContext('2d');x.fillStyle='#8a9273';x.fillRect(0,0,1024,1024);
+ let seed=3491;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+ for(let i=0;i<42000;i++){const v=rand();x.fillStyle=v>.52?'rgba(214,207,166,.10)':'rgba(22,38,22,.12)';const q=rand()*3+0.5;x.beginPath();x.ellipse(rand()*1024,rand()*1024,q,q*.55,rand()*3,0,Math.PI*2);x.fill();}
+ for(let i=0;i<160;i++){x.fillStyle='rgba(118,83,54,.10)';x.beginPath();x.ellipse(rand()*1024,rand()*1024,18+rand()*55,9+rand()*28,rand()*3,0,Math.PI*2);x.fill();}
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1.35,1.35);t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());return t;
+}
+const groundAlbedo=makeGroundTexture(),groundNormal=makeNormalTexture();
+function makeAlphaTexture(type){
+ const c=document.createElement('canvas');c.width=64;c.height=64;const x=c.getContext('2d');
+ if(type==='grass'){for(let i=0;i<5;i++){x.strokeStyle=['#d1d6a0','#7d9b52','#a7b66b'][i%3];x.lineWidth=3;x.beginPath();x.moveTo(32,62);x.quadraticCurveTo(20+i*5,30,8+i*11,3+Math.random()*12);x.stroke();}}
+ else {for(let i=0;i<5;i++){x.fillStyle=['#8b6947','#b39b69','#5c6842'][i%3];x.beginPath();x.ellipse(32,32,8+i*2,3+i, i*.7,0,Math.PI*2);x.fill();}}
+ return new THREE.CanvasTexture(c);
+}
+function scatterCards(texture,count,width,height,seed){
+ const geo=new THREE.PlaneGeometry(1,1),material=new THREE.MeshStandardMaterial({map:texture,transparent:true,alphaTest:.28,side:THREE.DoubleSide,roughness:1});
+ const mesh=new THREE.InstancedMesh(geo,material,count),rand=seededRandom(seed),obj=new THREE.Object3D();
+ let placed=0;for(let i=0;i<count*2&&placed<count;i++){const x=(rand()-.5)*57,z=(rand()-.5)*57;if(trailDistanceAt(x,z)<1.45)continue;const y=sampleHeight(x,z);obj.position.set(x,y+.025,z);obj.rotation.set(-Math.PI/2,0,rand()*Math.PI*2);obj.scale.set(width*(.6+rand()),height*(.65+rand()),1);obj.updateMatrix();mesh.setMatrixAt(placed++,obj.matrix);}
+ mesh.count=placed;mesh.instanceMatrix.needsUpdate=true;world.add(mesh);
+}
+function scatterPebbles(count){
+ const geo=new THREE.IcosahedronGeometry(.11,1),material=new THREE.MeshStandardMaterial({color:'#77786a',roughness:1});
+ const mesh=new THREE.InstancedMesh(geo,material,count),rand=seededRandom(8831),obj=new THREE.Object3D();
+ for(let i=0;i<count;i++){const x=(rand()-.5)*58,z=(rand()-.5)*58,d=trailDistanceAt(x,z),y=sampleHeight(x,z)-.08;obj.position.set(x,y,z);obj.rotation.set(rand()*2,rand()*6,rand()*2);const q=.35+rand()*1.3;obj.scale.set(q,q*.55,q*.8);obj.updateMatrix();mesh.setMatrixAt(i,obj.matrix);}mesh.instanceMatrix.needsUpdate=true;world.add(mesh);
+}
+scatterCards(makeAlphaTexture('grass'),isMobile?850:1500,.34,.72,2026);
+scatterCards(makeAlphaTexture('leaves'),isMobile?520:900,.32,.22,3030);
+scatterPebbles(isMobile?360:620);
 
 
 function seededRandom(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
@@ -251,6 +296,7 @@ if (isMobile) bloom.strength = .18;
 let yaw = .72, pitch = .34, distance = 48, dragging = false, lastX = 0, lastY = 0, cameraMode='overview';
 const target = new THREE.Vector3(0, 2, 0);
 function updateCamera() {
+  scene.fog = cameraMode==='top' ? null : terrainFog;
   if(cameraMode==='ground'){const gx=0,gz=12,gy=sampleHeight(gx,gz);camera.position.set(gx,gy+1.7,gz);camera.up.set(0,1,0);camera.lookAt(gx+Math.sin(yaw)*24,gy+1.45,gz-Math.cos(yaw)*24);return;}
   if(cameraMode==='top'){camera.position.set(0,75,.01);camera.up.set(0,0,-1);camera.lookAt(0,0,0);return;}
   camera.up.set(0,1,0);
