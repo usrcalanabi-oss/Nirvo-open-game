@@ -63,7 +63,7 @@ function makeTexture(kind, base) {
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(isMobile ? 2 : 8, renderer.capabilities.getMaxAnisotropy());
   return t;
 }
-const grassTex = makeTexture('grass', '#647c3e');
+const grassTex = makeTexture('grass', '#e6e8dc');
 const rockTex = makeTexture('rock', '#938875');
 terrainMat.map = grassTex; terrainMat.bumpMap = isMobile ? null : grassTex; terrainMat.bumpScale = .16;
 terrainMat.color.set('#ffffff'); grassTex.repeat.set(13,13);
@@ -154,13 +154,21 @@ function terrain() {
   const geo=new THREE.PlaneGeometry(size,size,segments,segments); geo.rotateX(-Math.PI/2);
   const pos=geo.attributes.position, colors=[];
   const grass=new THREE.Color('#405b35'), green2=new THREE.Color('#63784a');
-  const lateriteColor=new THREE.Color('#9b5738'), rockColor=new THREE.Color('#746e60');
+  const lateriteColor=new THREE.Color('#89583f'), rockColor=new THREE.Color('#746e60');
   for(let i=0;i<pos.count;i++){
     const x=pos.getX(i),z=pos.getZ(i),y=sampleHeight(x,z); pos.setY(i,y);
     const slope=Math.abs(sampleHeight(x+0.35,z)-sampleHeight(x-0.35,z))+Math.abs(sampleHeight(x,z+0.35)-sampleHeight(x,z-0.35));
     const patch=THREE.MathUtils.smoothstep(noise(x*.09+8,z*.09-4),-.15,.62);
+    const trailPoints=[[-29,19],[-23,14],[-18,8],[-12,3],[-6,-1],[1,-5],[8,-9],[14,-14],[20,-20],[28,-25]];
+    let trailDistance=1e6;
+    for(let j=0;j<trailPoints.length-1;j++){
+      const [ax,az]=trailPoints[j],[bx,bz]=trailPoints[j+1],dx=bx-ax,dz=bz-az;
+      const t=THREE.MathUtils.clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz),0,1);
+      trailDistance=Math.min(trailDistance,Math.hypot(x-(ax+t*dx),z-(az+t*dz)));
+    }
+    const trailMask=1-THREE.MathUtils.smoothstep(trailDistance,.78,1.55);
     const c=grass.clone().lerp(green2,THREE.MathUtils.clamp(.25+noise(x*.12,z*.12)*.22,0,.65));
-    c.lerp(lateriteColor,patch*.22);
+    c.lerp(lateriteColor,Math.max(patch*.13,trailMask*.82));
     c.lerp(rockColor,THREE.MathUtils.smoothstep(slope,.7,2.2)*.78);
     colors.push(c.r,c.g,c.b);
   }
@@ -173,22 +181,7 @@ function terrain() {
 }
 terrain();
 
-// Stage A: procedural, layered laterite trail with subtle uneven margins.
-const trailPoints=[[-29,19],[-23,14],[-18,8],[-12,3],[-6,-1],[1,-5],[8,-9],[14,-14],[20,-20],[28,-25]];
-const trailCurve=new THREE.CatmullRomCurve3(trailPoints.map(([x,z])=>new THREE.Vector3(x,sampleHeight(x,z)+.14,z)));
-const trailGeo=new THREE.TubeGeometry(trailCurve,180,.92,7,false);
-const trailMat=new THREE.MeshStandardMaterial({color:'#925335',roughness:1});
-const trail=new THREE.Mesh(trailGeo,trailMat);world.add(trail);
-// Broken trail-edge soil shoulders, not a raised road.
-const shoulderMat=mat('#76513a',1);
-for(let i=0;i<75;i++){
- const t=i/74,p=trailCurve.getPoint(t),tan=trailCurve.getTangent(t),side=new THREE.Vector3(-tan.z,0,tan.x);
- for(const sign of [-1,1]){
-  const q=p.clone().addScaledVector(side,sign*(1.0+Math.sin(i*2.7)*.16));
-  const peb=new THREE.Mesh(new THREE.DodecahedronGeometry(.12+(i%4)*.035,0),shoulderMat);
-  peb.position.set(q.x,sampleHeight(q.x,q.z)+.06,q.z);peb.scale.set(1,.35,1.5);peb.rotation.y=i*.73;world.add(peb);
- }
-}
+// Trail is painted directly into terrain vertex colours with a soft laterite edge.
 // Original displaced boulders with layered strata and moss flecks.
 const rockMaterial=new THREE.MeshStandardMaterial({color:'#817b6b',roughness:.98});
 function addBoulder(x,z,scale,seed){
@@ -252,7 +245,7 @@ const gradePass = new ShaderPass({
   vertexShader: 'varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
   fragmentShader: 'uniform sampler2D tDiffuse;uniform float saturation;uniform float contrast;uniform float warmth;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);vec3 l=vec3(dot(c.rgb,vec3(.2126,.7152,.0722)));c.rgb=mix(l,c.rgb,saturation);c.rgb=(c.rgb-.5)*contrast+.5;c.rgb+=vec3(warmth,0.0,-warmth*.55);gl_FragColor=c;}'
 });
-composer.addPass(gradePass); composer.addPass(new OutputPass());
+composer.addPass(new OutputPass()); composer.addPass(gradePass);
 if (isMobile) bloom.strength = .18;
 
 let yaw = .72, pitch = .34, distance = 48, dragging = false, lastX = 0, lastY = 0, cameraMode='overview';
