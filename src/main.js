@@ -61,7 +61,7 @@ function makeTexture(kind, base) {
 const grassTex = makeTexture('grass', '#667f4b');
 const rockTex = makeTexture('rock', '#6b7068');
 terrainMat.map = grassTex; terrainMat.bumpMap = isMobile ? null : grassTex; terrainMat.bumpScale = .16;
-terrainMat.color.set('#d4ddc7');
+terrainMat.color.set('#d4ddc7'); grassTex.repeat.set(18,18);
 
 function hash(x, z) { const v = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return v - Math.floor(v); }
 function noise(x, z) {
@@ -120,6 +120,7 @@ for (let i = 0; i < treeCount; i++) {
   const center = forestClusters[Math.floor(rnd() * forestClusters.length)];
   const x = THREE.MathUtils.clamp(center[0] + ((rnd()+rnd()+rnd())-1.5)*52,-245,245);
   const z = THREE.MathUtils.clamp(center[1] + ((rnd()+rnd()+rnd())-1.5)*52,-245,245);
+  if (Math.hypot(x - 5, z + 28) < 31) continue;
   const y = heightAt(x, z);
   const slope = Math.abs(heightAt(x + 2, z) - heightAt(x - 2, z)) + Math.abs(heightAt(x, z + 2) - heightAt(x, z - 2));
   if (slope > 17 || y > 105) continue;
@@ -235,10 +236,10 @@ function animate() {
   const dt = Math.min(clock.getDelta(), .04);
   if (started) {
     const step = 32 * dt;
-    if (keys.w || keys.arrowup) target.z -= step;
-    if (keys.s || keys.arrowdown) target.z += step;
-    if (keys.a || keys.arrowleft) target.x -= step;
-    if (keys.d || keys.arrowright) target.x += step;
+    if (keys.w || keys.arrowup || keys.up) target.z -= step;
+    if (keys.s || keys.arrowdown || keys.down) target.z += step;
+    if (keys.a || keys.arrowleft || keys.left) target.x -= step;
+    if (keys.d || keys.arrowright || keys.right) target.x += step;
     target.x = THREE.MathUtils.clamp(target.x,-210,210); target.z = THREE.MathUtils.clamp(target.z,-210,210);
     updateCamera();
   }
