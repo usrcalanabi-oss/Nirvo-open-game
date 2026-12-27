@@ -1,39 +1,22 @@
-# NIRVO Open World
+# Deadwood Outpost — Zombie Survival World
 
-A browser-based 3D Kerala-inspired life simulator prototype built with Vite and Three.js.
+Standalone terrain-first branch for the new zombie survival game.
 
-## Current build — World 01
-- Procedurally generated Kerala-inspired town map
-- 20 individual unnamed houses
-- Main roads, junctions, sidewalks and streetlights
-- Bus stand and buses, hospital, police station, school, market and community hall
-- Temple, church and mosque
-- River, bridge, fishing jetty, boats and paddy fields
-- Coconut palms and tropical greenery
-- Third-person character movement, mouse camera look, keyboard and mobile touch controls
+## Terrain pass 01
+- Reuses the mountain-world direction from the earlier 3D terrain work, but removes the dam/reservoir infrastructure and all roads.
+- Expands the landform into a continuous mountainous region with layered ridgelines, peaks, valleys and rocky high elevations.
+- Adds dense procedural instanced broadleaf forest, palms and bamboo.
+- Includes PBR-style procedural surface maps, a small natural highland reflection pool, emissive bloom, stylised volumetric sun shafts and colour grading.
+- The start screen explicitly lists the rendering features before entering the world.
+- Zombies, women/female survivors, houses and gameplay systems are intentionally deferred until terrain approval.
 
-## Run locally
+## Controls
+- Drag: rotate view
+- W/A/S/D: move the camera target
+- Scroll: zoom
+
+## Run
 ```bash
 npm install
 npm run dev
 ```
-
-## Build
-```bash
-npm run build
-```
-
-## Controls
-- WASD / arrow keys: move
-- Shift: run
-- Drag mouse / touch: rotate camera
-- On mobile, use the on-screen directional pad
-
-## Next development stages
-1. Replace procedural blockouts with detailed, optimized 3D assets based on the supplied location reference photos.
-2. Add enterable houses and furnished interiors.
-3. Add character creation, gender selection, names and professions.
-4. Add NPC schedules, vehicles, fishing, jobs, shops and Kerala-life activities.
-5. Add save/load and multiplayer only after the single-player world is stable.
-
-This is an original prototype and is not affiliated with or a copy of GTA V.
