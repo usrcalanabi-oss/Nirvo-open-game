@@ -157,6 +157,7 @@ function trailDistanceAt(x,z){
  for(let j=0;j<pts.length-1;j++){const [ax,az]=pts[j],[bx,bz]=pts[j+1],dx=bx-ax,dz=bz-az,t=THREE.MathUtils.clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz),0,1);d=Math.min(d,Math.hypot(x-(ax+t*dx),z-(az+t*dz)));}
  return d;
 }
+const groundAlbedo=makeGroundTexture(),groundNormal=makeNormalTexture();
 function terrain() {
  const size=100,segments=isMobile?180:240,geo=new THREE.PlaneGeometry(size,size,segments,segments);geo.rotateX(-Math.PI/2);
  const pos=geo.attributes.position,colors=[],grass=new THREE.Color('#405b35'),green2=new THREE.Color('#63784a'),laterite=new THREE.Color('#89583f'),rock=new THREE.Color('#746e60');
@@ -220,7 +221,6 @@ function makeGroundTexture(){
  for(let i=0;i<160;i++){x.fillStyle='rgba(118,83,54,.10)';x.beginPath();x.ellipse(rand()*1024,rand()*1024,18+rand()*55,9+rand()*28,rand()*3,0,Math.PI*2);x.fill();}
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1.35,1.35);t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());return t;
 }
-const groundAlbedo=makeGroundTexture(),groundNormal=makeNormalTexture();
 function makeAlphaTexture(type){
  const c=document.createElement('canvas');c.width=64;c.height=64;const x=c.getContext('2d');
  if(type==='grass'){for(let i=0;i<5;i++){x.strokeStyle=['#d1d6a0','#7d9b52','#a7b66b'][i%3];x.lineWidth=3;x.beginPath();x.moveTo(32,62);x.quadraticCurveTo(20+i*5,30,8+i*11,3+Math.random()*12);x.stroke();}}
