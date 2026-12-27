@@ -10,8 +10,8 @@ import './style.css';
 const isMobile = matchMedia('(pointer:coarse)').matches || innerWidth < 760;
 const app = document.querySelector('#app');
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#9bb8a4');
-scene.fog = new THREE.FogExp2('#9bb8a4', isMobile ? 0.0028 : 0.0021);
+scene.background = new THREE.Color('#a9bba8');
+scene.fog = new THREE.FogExp2('#a9bba8', isMobile ? 0.00105 : 0.00072);
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 1100);
 camera.position.set(145, 105, 180);
 const renderer = new THREE.WebGLRenderer({ antialias: !isMobile, powerPreference: 'high-performance' });
@@ -74,17 +74,35 @@ const peaks = [
   [-185,-145,82,72,58],[-95,-195,68,84,50],[45,-190,86,78,58],[178,-125,75,76,55],
   [-205,5,72,66,50],[205,65,88,75,60],[-145,185,77,82,58],[30,190,70,92,52],[175,190,82,72,58]
 ];
-function heightAt(x, z) {
+function rawHeightAt(x, z) {
   let h = 5 + noise(x * .025, z * .025) * 5 + noise(x * .075, z * .075) * 2.1;
   for (const [px,pz,amp,rx,rz] of peaks) {
     const dx = (x-px)/rx, dz = (z-pz)/rz;
     h += amp * Math.exp(-(dx*dx + dz*dz) * 1.12);
   }
-  const ridgeA = Math.exp(-Math.pow((z - .48*x + 42) / 24, 2)) * 35;
-  const ridgeB = Math.exp(-Math.pow((z + .62*x - 88) / 31, 2)) * 24;
-  h += ridgeA + ridgeB;
+  h += Math.exp(-Math.pow((z - .48*x + 42) / 24, 2)) * 35;
+  h += Math.exp(-Math.pow((z + .62*x - 88) / 31, 2)) * 24;
   h -= 16 * Math.exp(-Math.pow((z + 5) / 55, 2)) * Math.exp(-Math.pow(x / 135, 2));
   return Math.max(1, h);
+}
+// Natural survivor pockets: broad, gently rolling benches blended into the hillsides.
+const clearings = [
+  [-118,-82,24,19],[-42,-112,20,17],[92,-72,27,20],
+  [138,28,25,18],[-154,92,23,18],[-42,148,28,21],[78,158,22,18]
+];
+function heightAt(x, z) {
+  const raw = rawHeightAt(x,z);
+  let h = raw;
+  for (const [cx,cz,rx,rz] of clearings) {
+    const d = ((x-cx)/rx)**2 + ((z-cz)/rz)**2;
+    const influence = 1 - THREE.MathUtils.smoothstep(d, .28, 1.18);
+    if (influence > 0) {
+      const level = rawHeightAt(cx,cz);
+      const gentle = level + noise(x*.035,z*.035)*1.15;
+      h = THREE.MathUtils.lerp(h, gentle, influence*.88);
+    }
+  }
+  return h;
 }
 function terrain() {
   const segments = isMobile ? 190 : 280;
@@ -131,37 +149,65 @@ for (let i = 0; i < treeCount; i++) {
   else broadPositions.push(item);
 }
 function addInstancedForest(list, type) {
-  const count = list.length;
-  if (!count) return;
-  const trunkGeo = type === 'palm' ? new THREE.CylinderGeometry(.12,.25,6.6,6) :
-    type === 'bamboo' ? new THREE.CylinderGeometry(.045,.07,5.4,5) : new THREE.CylinderGeometry(.16,.34,5.8,7);
-  const trunkMat = mat(type === 'bamboo' ? '#58734a' : '#654a31', .96);
-  const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, count);
-  trunks.castShadow = !isMobile; trunks.receiveShadow = true;
-  const crownGeo = type === 'palm' ? new THREE.ConeGeometry(.42,5.3,5) :
-    type === 'bamboo' ? new THREE.ConeGeometry(.52,2.3,5) : new THREE.IcosahedronGeometry(2.45,1);
-  const crownMat = mat(type === 'bamboo' ? '#527849' : '#426d43', .94);
-  const crowns = new THREE.InstancedMesh(crownGeo, crownMat, type === 'bamboo' ? count * 3 : type === 'palm' ? count * 7 : count * 3);
-  crowns.castShadow = !isMobile; crowns.receiveShadow = true;
-  let ci = 0;
-  list.forEach((p, instanceIndex) => {
-    const s = p.scale;
-    dummy.position.set(p.x, p.y + (type === 'palm' ? 3.3 : type === 'bamboo' ? 2.7 : 2.9) * s, p.z);
-    dummy.rotation.set(0, p.rotation, type === 'palm' ? .035 : 0); dummy.scale.set(s,s,s); dummy.updateMatrix();
-    trunks.setMatrixAt(instanceIndex, dummy.matrix);
-    const clusters = type === 'bamboo' ? 3 : type === 'palm' ? 7 : 3;
-    for (let j=0;j<clusters;j++) {
-      const a = p.rotation + j * Math.PI * 2 / clusters;
-      dummy.position.set(p.x + Math.cos(a) * (type === 'palm' ? 2.0 : type === 'bamboo' ? .38 : 1.05) * s,
-        p.y + (type === 'palm' ? 6.5 : type === 'bamboo' ? 4.8 : 5.3) * s + (type === 'bamboo' ? j*.15 : 0),
-        p.z + Math.sin(a) * (type === 'palm' ? 2.0 : type === 'bamboo' ? .38 : 1.05) * s);
-      dummy.rotation.set(type === 'palm' ? .78 : 0, a, type === 'palm' ? Math.cos(a)*.7 : 0);
-      dummy.scale.set(type === 'palm' ? .8*s : type === 'bamboo' ? .7*s : 1.0*s, type === 'palm' ? 1.1*s : type === 'bamboo' ? 1.15*s : .82*s, type === 'palm' ? .8*s : type === 'bamboo' ? .7*s : 1.0*s);
-      dummy.updateMatrix(); crowns.setMatrixAt(ci++, dummy.matrix);
+  if (!list.length) return;
+  const trunkGeo = type === 'palm' ? new THREE.CylinderGeometry(.16,.28,7.2,7) :
+    type === 'bamboo' ? new THREE.CylinderGeometry(.055,.085,6.2,6) :
+    new THREE.CylinderGeometry(.2,.42,7.2,8);
+  const trunkMat = mat(type === 'bamboo' ? '#627b4a' : '#60452e', .98);
+  const trunks = new THREE.InstancedMesh(trunkGeo,trunkMat,list.length*(type==='bamboo'?4:1));
+  const branchGeo = new THREE.CylinderGeometry(.055,.12,2.8,5);
+  const branchMat = mat('#60452e',.98);
+  const branches = new THREE.InstancedMesh(branchGeo,branchMat,type==='broadleaf'?list.length*4:1);
+  const leafGeo = new THREE.IcosahedronGeometry(1,2);
+  const leafMat = mat(type==='bamboo'?'#426b3e':'#3f7544',.96);
+  const leaves = new THREE.InstancedMesh(leafGeo,leafMat,
+    type==='broadleaf'?list.length*7:type==='palm'?list.length*8:list.length*8);
+  trunks.castShadow=branches.castShadow=leaves.castShadow=!isMobile;
+  trunks.receiveShadow=leaves.receiveShadow=true;
+  let ti=0,bi=0,li=0;
+  list.forEach(p=>{
+    const s=p.scale, rot=p.rotation;
+    const stems=type==='bamboo'?4:1;
+    for(let k=0;k<stems;k++){
+      const ox=type==='bamboo'?(k%2-.5)*.55:0, oz=type==='bamboo'?(Math.floor(k/2)-.5)*.55:0;
+      dummy.position.set(p.x+ox*s,p.y+3.6*s,p.z+oz*s);
+      dummy.rotation.set(0,rot+k*.7,type==='bamboo'?(k-1.5)*.025:0);
+      dummy.scale.set(s,s*(.9+(k%3)*.12),s); dummy.updateMatrix(); trunks.setMatrixAt(ti++,dummy.matrix);
+    }
+    if(type==='broadleaf'){
+      for(let b=0;b<4;b++){
+        const a=rot+b*Math.PI/2+.3, y=p.y+(2.5+(b%2)*.7)*s;
+        dummy.position.set(p.x+Math.cos(a)*.95*s,y,p.z+Math.sin(a)*.95*s);
+        dummy.rotation.set(Math.cos(a)*.55, -a, Math.sin(a)*.55);
+        dummy.scale.set(s,s,s); dummy.updateMatrix(); branches.setMatrixAt(bi++,dummy.matrix);
+      }
+      const offsets=[[0,7.0,0],[-1.5,6.5,.5],[1.4,6.7,-.7],[.2,7.6,1.2],[-.8,7.4,-1.3],[1.2,6.1,1.1],[-1.2,6.1,-.8]];
+      offsets.forEach((o,j)=>{
+        dummy.position.set(p.x+o[0]*s,p.y+o[1]*s,p.z+o[2]*s);
+        dummy.rotation.set((j%2)*.18,rot+j*.8,((j%3)-1)*.12);
+        const sc=(j===0?2.25:1.45+(j%3)*.16)*s;
+        dummy.scale.set(sc,sc*(.78+(j%2)*.16),sc*.92); dummy.updateMatrix(); leaves.setMatrixAt(li++,dummy.matrix);
+      });
+    } else if(type==='palm'){
+      for(let j=0;j<8;j++){
+        const a=rot+j*Math.PI/4;
+        dummy.position.set(p.x+Math.cos(a)*2.05*s,p.y+7.0*s-Math.abs(Math.sin(a))*1.0*s,p.z+Math.sin(a)*2.05*s);
+        dummy.rotation.set(.15+Math.sin(a)*.7,a,-Math.cos(a)*.65);
+        dummy.scale.set(1.35*s,.22*s,.48*s); dummy.updateMatrix(); leaves.setMatrixAt(li++,dummy.matrix);
+      }
+    } else {
+      for(let j=0;j<8;j++){
+        const a=rot+j*2.4;
+        dummy.position.set(p.x+Math.cos(a)*.28*s,p.y+(4.6+(j%4)*.58)*s,p.z+Math.sin(a)*.28*s);
+        dummy.rotation.set(0,a,.04);
+        dummy.scale.set(.5*s,1.05*s,.5*s); dummy.updateMatrix(); leaves.setMatrixAt(li++,dummy.matrix);
+      }
     }
   });
-  trunks.instanceMatrix.needsUpdate = true; crowns.instanceMatrix.needsUpdate = true;
-  world.add(trunks, crowns);
+  trunks.count=ti; branches.count=bi; leaves.count=li;
+  trunks.instanceMatrix.needsUpdate=true; branches.instanceMatrix.needsUpdate=true; leaves.instanceMatrix.needsUpdate=true;
+  world.add(trunks,leaves);
+  if(type==='broadleaf') world.add(branches);
 }
 addInstancedForest(broadPositions, 'broadleaf');
 addInstancedForest(palmPositions, 'palm');
@@ -184,7 +230,7 @@ const beamMaterial = new THREE.ShaderMaterial({
   vertexShader: 'varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
   fragmentShader: 'varying vec2 vUv; uniform vec3 color; uniform float time; void main(){float edge=smoothstep(0.0,.22,vUv.x)*smoothstep(1.0,.78,vUv.x);float fade=smoothstep(0.0,.16,vUv.y)*(1.0-smoothstep(.72,1.0,vUv.y));float pulse=.82+.18*sin(time+vUv.y*4.0);gl_FragColor=vec4(color,edge*fade*.12*pulse);}'
 });
-for (let i=0;i<(isMobile?5:11);i++) {
+for (let i=0;i<0;i++) {
   const x=-100+i*21, z=-70+(i%3)*37, top=heightAt(x,z)+32;
   const beam=new THREE.Mesh(new THREE.CylinderGeometry(1.3,8,38,12,1,true),beamMaterial);
   beam.position.set(x,top-19,z); beam.rotation.z=(i%2?-.18:.2); shafts.add(beam);
